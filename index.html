@@ -623,10 +623,9 @@ const SUSHI = [
   { ja:"いくら", en:"Salmon roe", emoji:"🟠", plate:"gold" }, { ja:"うに", en:"Sea urchin", emoji:"🟡", plate:"gold" }, { ja:"大トロ", en:"Fatty tuna", emoji:"🍣", plate:"gold" },
 ];
 // 料理1つで上がる自分の満足度 = base + range × おいしさ(0〜1000) ÷ 1000
-const MAN = { base:15, range:30 };   // 15〜45。手がかりを読む遊び方だけが勝ちやすくなる数字(100回ずつの試しで決定)
+const MAN = { base:13, range:26 };   // 13〜39。食べること以外で満足度が動かなくなったので、前の15〜45から下げた(100回ずつの試しで決定)
+const SOLO_MAN = { base:15, range:30 };   // 一人で晩餐専用(ふつうのステージの調整に引きずられない)
 const DECAY_SPEED = 1.5;   // 料理が冷める速さ(1 が第5版。大きいほど速く冷める)
-// 満足度の、食べること以外の動き
-const MAN_FX = { thanks:+3, laugh:+2, scolded:-3, lastClear:+5, drainPerSec:0.6, drainDelay:3 };   // 最後の1つが drainDelay 秒以上残ると、1秒に drainPerSec ずつ下がる
 // 鍋：アクを放っておいて苦くなったあと、食べたときの満足度の上がり方(0.6 = 4割へる)
 const BITTER_MUL = 0.6;
 const FULL_PER = 30, FULL_LIMIT = 100, OVEREAT = -15, OKAWARI_WAIT = 5;
@@ -882,10 +881,10 @@ const STAGES = {
     friends: FRIENDS, heads:[0,1,2], idle: KANJI_IDLE, words:["kanji","nijikai","tatemae","ky"],
     start:["かんぱーい！ 遠慮なくどうぞ。……本当に遠慮しなかったら、見てますけどね","Kanpai! Don't hold back. …If you actually don't hold back, I'm watching."],
     title2:["今夜の戦場：飲み会","Tonight's Battlefield: A Dinner Party"],
-    prologue2:()=>[`<p>あなたは日本で働きはじめたばかり。今夜は、職場の友だち3人との飲み会。テーブルには大皿が3枚。</p>
+    prologue2:()=>[`<p>今夜は、友だち3人との飲み会。テーブルには大皿が3枚。</p>
       <p>幹事のサトウさんが、そっと耳打ちしてきた。<br>「二次会には、<b>空気が読める人</b>だけを呼ぶ。去年は、お店がひとつ地図から消えた」</p>
       <p>友だちは「いいよ〜」と言いながら、お腹を雷のように鳴らすだろう。</p>`,
-      `<p>You've just started working in Japan. Tonight: a dinner party with three work friends and three big shared plates.</p>
+      `<p>Tonight: a dinner party with three friends and three big shared plates.</p>
       <p>Sato-san, the ${T("kanji")}, leans in and whispers:<br>"I'm only inviting people who can <b>read the air</b> to the ${T("nijikai")}. Last year, a restaurant vanished from the map."</p>
       <p>Your friends will say "I'm fine~" while their stomachs roar like thunder.</p>`],
     extraRule:null,
@@ -1269,7 +1268,6 @@ function addLog(text, cls){
 }
 function judge(v, text){
   if (ST().halfPenalty && v < 0) v = Math.ceil(v / 2);   // 家族なので、減点は半分
-  if (S.running && v <= -15) { S.me.man = clamp(S.me.man + MAN_FX.scolded); S.manNote = { text:L(`（気まずい……）満足度 ${MAN_FX.scolded}`, `(awkward…) Satisfaction ${MAN_FX.scolded}`), until:S.t + 2.5 }; }
   addLog(L(`${JN()}「${text}」 ${pts(v)}`, `${JN()}: "${text}" ${pts(v)}`), v>0 ? "p" : "m");
   S.me.score = clampScore(S.me.score + v);
   S.kanji = { text, pt:v, until:S.t + 3, face: v > 0 ? "😊" : "😤" };
@@ -1343,7 +1341,6 @@ function myTake(di){
   }
   d.left--; S.me.count++;
   eatMe(d, 1);
-  if (last && w < 0 && S.me.full <= FULL_LIMIT) { S.me.man = clamp(S.me.man + MAN_FX.lastClear); S.manNote = { text:L(`遠慮のかたまりを片付けて、すっきり！　満足度 +${MAN_FX.lastClear}`, `Cleared the last piece. What a relief!　Satisfaction +${MAN_FX.lastClear}`), until:S.t + 2.5 }; }
   S.lastTake = S.t;
   afterTake();
 }
@@ -1394,8 +1391,7 @@ function moriage(){
   S.me.moriage--; S.me.lockUntil = S.t + MORIAGE_LOCK;
   judge(PT.moriage, L("場があたたまりました。あなたの料理は冷えました","The room's heating up, the crowd's going wild — your food's getting cold, just sitting there, piled."));
   S.f.forEach((f,i)=> say(i, R(i, "laugh", line(LINES.moriage[i])), "😆", 2, "pop"));
-  S.me.man = clamp(S.me.man + MAN_FX.laugh);
-  meSay(L(`みんなが笑って、楽しい　満足度 +${MAN_FX.laugh}`, `Everyone's laughing. Fun!　Satisfaction +${MAN_FX.laugh}`), "good");
+  meSay(L("みんなが笑って、楽しい","Everyone's laughing. Fun!"), "good");
   S.words.add("moriage");
 }
 function pourDrink(i){
@@ -1435,8 +1431,6 @@ function offer(i){
     cpuEat(i, d, true);
     const THANKS = [["え、いいの？ ……ありがとう！ 一生ついていきます！","Wait, really? …Thank you! I'll follow you forever!"], ["え、いいの？ ……じゃあ、遠慮なく！（目がうるんでいる）","Wait, really? …Then I won't hold back! (eyes watering)"], ["え、いいの？ ……あなた、神ですか？","Wait, really? …Are you some kind of god?"]];
     say(i, R(i, "thanks", line(THANKS[Math.floor(Math.random()*THANKS.length)])), "🥹", 2.5, "pop");
-    S.me.man = clamp(S.me.man + MAN_FX.thanks);
-    S.manNote = { text:L(`「ありがとう」と言われて、うれしい　満足度 +${MAN_FX.thanks}`, `They thanked you. That feels good.　Satisfaction +${MAN_FX.thanks}`), until:S.t + 2.5 };
     flash("flash-good");
   } else {
     say(i, R(i, "no", L("いえいえいえいえいえいえ！！（残像が見える速さで手を振る）","No no NO!! (waving so fast it leaves a trace)")), "😅", 2.5, "shake");
@@ -1638,12 +1632,6 @@ function loop(){
   if (S.pauseLeft > 0) { S.pauseLeft = Math.round((S.pauseLeft - TICK)*10)/10; render(); return; }
   S.t = Math.round((S.t + TICK)*10)/10;
   if (isStage("solo")) { soloTick(); if (S.t >= TOTAL) finish(); else render(); return; }
-  // 大皿に最後の1つが残っている間は、気まずくて、自分の満足度がじわじわ下がる
-  if (S.dishes.some(d=> d.left === 1 && !cooking(d) && d.lastAt !== null && S.t - d.lastAt >= MAN_FX.drainDelay)) {
-    S.drainAcc = (S.drainAcc || 0) + MAN_FX.drainPerSec * TICK;
-    if (S.drainAcc >= 1) { S.drainAcc -= 1; S.me.man = clamp(S.me.man - 1); }
-    S.draining = true;
-  } else S.draining = false;
   // 遠慮のかたまりが5秒残ったら、片付けるチャンス(1試合に2回まで)。4回に1回は、海外の友だちのやり方がまじる
   if (S.running && !S.choice && (S.katamariEvents || 0) < 2 && !(isOffice() && !S.buchoAte)) {
     const kd = S.dishes.find(d=> d.left === 1 && !cooking(d) && d.lastAt !== null && S.t - d.lastAt >= 5 && !d.katamariDone);
@@ -1910,7 +1898,6 @@ function render(){
   bm.innerHTML = L(`場を盛り上げる<span class="sk-sub">（あと${S.me.moriage}回）</span>`, `Liven up the party<span class="sk-sub"> (${S.me.moriage} left)</span>`);
   bm.disabled = !S.running || S.me.moriage <= 0 || S.t < S.me.lockUntil;
   if (S.manNote && S.t < S.manNote.until) ms.textContent = S.manNote.text;
-  else if (S.draining && S.running && S.t >= S.meMsg.until) ms.textContent = L("（最後の1つが気まずい……満足度が、じわじわ下がる）", "(That last piece is so awkward… your satisfaction is slowly dropping)");
   if (S.t < S.kaidashiUntil) ms.textContent = L(`🛒 買い出し中…あと${Math.max(0, S.kaidashiUntil - S.t).toFixed(0)}秒はもどれない`, `🛒 Out buying drinks… back in ${Math.max(0, S.kaidashiUntil - S.t).toFixed(0)}s`);
   else if (S.t < S.me.lockUntil) ms.textContent = L(`トーク中…あと${Math.max(0, S.me.lockUntil - S.t).toFixed(0)}秒は食べられない`, `Chatting… can't eat for ${Math.max(0, S.me.lockUntil - S.t).toFixed(0)}s`);
   const ks = document.getElementById("kanjiSay");
@@ -2207,12 +2194,12 @@ function showPrologue(page = 1){
       <p>That awkward last piece on a shared plate? Apparently it's a worldwide thing.</p>
       <p>Spain calls it <i>la vergüenza</i>, "the piece of shame." English speakers just ask, "Anyone want this?"</p>
       <p><b>But in Japan, nobody says a word. Nobody moves.</b> The food quietly goes cold. <i>No winners, no glory — just a soggy piece of tempura and its story.</i></p>
-      <p><b>Truly a land of mysteries. Cool Japan.</b></p>` : p2[1];
+      <p><b>A land of mysteries. Cool Japan.</b> Struggle through it, and train your air-reading skills.</p>` : p2[1];
   const ja = page === 1 ? `
       <p>大皿の料理に「最後の1つ」が残ると気まずい雰囲気が流れるのは、じつは世界じゅう同じらしい。</p>
       <p>スペインでは「恥の1切れ」と呼ばれ、英語圏では「だれか食べる？」と声に出して聞く。</p>
       <p><b>でも日本では、だれも何も言わず、だれも動かない。</b>黙ってゆずり合い、料理だけが静かに冷めていく。残るのは、しなしなの天ぷらだけだ。</p>
-      <p><b>さすが不思議の国、クールジャパン。</b></p>` : p2[0];
+      <p><b>不思議の国、クールジャパン。</b>そこで奮闘しながら、空気を察する力をトレーニングしてみよう。</p>` : p2[0];
   const dots = "";
   const next = page === 1 ? `<button class="big" id="btnPro2">${L("ステージを選ぶ","Choose a stage")}</button>` : `<button class="big" id="btnNext">${L("ルールを見る","See the rules")}</button>`;
   // 1ページ目は「プロローグ」、2ページ目は「今夜の戦場：飲み会」
@@ -2234,10 +2221,10 @@ function rulePages(){ if (isStage("solo")) return soloRulePages(); return [
   { icon:"🍣", title:L("① おいしいうちに食べよう","① Eat it while it's good"),
     body:L(`<p>大皿をクリックすると、1つ取って食べられます。</p>
       <p><b>おいしいうち</b>に食べるほど、満足度が上がります。乾いた寿司は、ほぼ砂漠です。</p>
-      <div class="rule">でも、<b>満腹度が${FULL_LIMIT}%</b>を超えると、気持ち悪くて満足度が下がります。<br>満足度は、食べること以外でも動きます。すすめて「ありがとう」<b>+${MAN_FX.thanks}</b>、みんなを笑わせる<b>+${MAN_FX.laugh}</b>、大きく怒られる<b>${MAN_FX.scolded}</b>。大皿に<b>最後の1つが残っている間</b>は、気まずくて<b>じわじわ下がり</b>ます（自分で片付けると<b>+${MAN_FX.lastClear}</b>）。<br>足りないときは「<b>おかわりを頼む</b>」（1回だけ。2回頼むと、${PL("server")}の目が冷たくなります）。</div>`,
+      <div class="rule">でも、<b>満腹度が${FULL_LIMIT}%</b>を超えると、気持ち悪くて満足度が下がります。<br><b>自分の満足度は、食べることだけで動きます。</b>すすめる、盛り上げるなど、空気を読む行動で動くのは、${RN()}のほうです。<br>足りないときは「<b>おかわりを頼む</b>」（1回だけ。2回頼むと、${PL("server")}の目が冷たくなります）。</div>`,
       `<p>Tap a shared plate to take one piece and eat it.</p>
       <p>The <b>fresher</b> the food, the more satisfaction you get. <i>Let your sushi wait, it's a desert on a plate — dry as dust, so eat it fast, don't hesitate.</i></p>
-      <div class="rule">But if your <b>fullness goes over ${FULL_LIMIT}%</b>, you feel sick and satisfaction drops. <i>Belt's gettin' tight, button takes flight.</i><br>Satisfaction moves in other ways too: thanked for offering <b>+${MAN_FX.thanks}</b>, making everyone laugh <b>+${MAN_FX.laugh}</b>, scolded hard <b>${MAN_FX.scolded}</b>. While <b>a last piece sits on a plate</b>, the awkwardness makes it <b>slowly drop</b> (clear it yourself: <b>+${MAN_FX.lastClear}</b>).<br>Running low? <b>Ask for more</b> (once. Ask twice and ${PL("server")}'s eyes turn ice cold).</div>`) },
+      <div class="rule">But if your <b>fullness goes over ${FULL_LIMIT}%</b>, you feel sick and satisfaction drops. <i>Belt's gettin' tight, button takes flight.</i><br><b>Your satisfaction moves only by eating.</b> Offering food and livening up the party move the ${RN()} instead.<br>Running low? <b>Ask for more</b> (once. Ask twice and ${PL("server")}'s eyes turn ice cold).</div>`) },
   { icon:"🧐", title:"② " + line(ST().judge.watch()),
     body:L(`<p>${RN()}は、あなたが<b>${ST().reverse ? "よく食べているか" : "空気を読めているか"}</b>で決まります。${ST().judge.joke[0]}</p>
       <div class="rule">空気を読むとは、次の2つです。<br><b>👀 食べたそうな人に気づく</b><br><b>🎉 場を盛り上げる</b></div>`,
@@ -2318,7 +2305,7 @@ function soloTake(id){
     meSay(L(`うっ……もう入らない……　自分の満足度 ${OVEREAT}`, `Ugh… no more room…　Satisfaction ${OVEREAT}`), "bad");
     addLog(L(`${name}（${pl.price}円）を食べた。食べすぎた……（満足度 ${OVEREAT}）`, `Ate ${name} (¥${pl.price}). Too much… (satisfaction ${OVEREAT})`), "m");
   } else {
-    const g = Math.round((MAN.base + MAN.range * oish/1000) * SOLO_GAIN * pl.taste);
+    const g = Math.round((SOLO_MAN.base + SOLO_MAN.range * oish/1000) * SOLO_GAIN * pl.taste);
     S.me.man = clamp(S.me.man + g);
     const taste = oish > 850 ? L("できたて！ シャリがまだあたたかい！","fresh! The rice is still warm!") : oish < 500 ? L("ネタが、ちょっと乾いてる……","a little dried out…") : L("うまい","tasty");
     meSay(L(`${name}（${pl.price}円）、${taste}　満足度 +${g}`, `${name} (¥${pl.price}) — ${taste}　Satisfaction +${g}`), "good");
