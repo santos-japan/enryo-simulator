@@ -39,6 +39,18 @@
   #timer::before { content:attr(data-label); display:block; font-size:11px; letter-spacing:.1em; opacity:.75; }
   #timer.paused { color:#2a7de1; border-color:#2a7de1; }
   #timer.hurry { color:#e23d5a; border-color:#e23d5a; animation:tpulse .5s ease-in-out infinite; }
+  /* 一時停止ボタン(ちゃぶ台の右上)と、チュートリアルの吹き出し */
+  #btnPause { display:none; position:absolute; right:8px; top:8px; z-index:6; font:inherit; font-weight:800; font-size:13px; line-height:1.2;
+    padding:6px 12px; border-radius:999px; border:3px solid #2a7de1; background:#fff; color:#2a7de1; box-shadow:0 3px 0 #1a56a6; cursor:pointer; white-space:nowrap; }
+  body.playing #btnPause { display:block; }
+  body.paused #btnPause { background:#2a7de1; color:#fff; }
+  body.paused #seats, body.paused #plate, body.paused .skills { opacity:.5; }
+  #tut { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(40,60,110,.4); z-index:25; padding:16px; }
+  #tut .tbox { background:#fffdf5; border:4px solid #2a7de1; border-radius:22px; padding:16px 20px 18px; max-width:440px; width:100%; box-shadow:0 8px 0 rgba(26,86,166,.45); text-align:center; }
+  #tut .th { font-weight:800; color:#2a7de1; font-size:15px; letter-spacing:.06em; margin-bottom:8px; }
+  #tut .tb { font-size:17px; line-height:1.7; margin-bottom:14px; text-align:left; }
+  .stdf { display:block; font-size:.7em; letter-spacing:.12em; color:#ffd966; margin-top:3px; }
+  .stno b { color:#ffd966; margin-left:4px; }
   @keyframes tpulse { 0%,100%{ transform:translateX(-50%) scale(1); } 50%{ transform:translateX(-50%) scale(1.15); } }
 
   /* ----- ステージの地図 ----- */
@@ -331,6 +343,7 @@
     h1 { font-size:16px; text-shadow:0 2px 0 var(--orange), 0 3px 0 #b85c00; }
     h1 small { display:none; }
     #timer { font-size:18px; min-width:76px; padding:2px 12px 3px; border-width:3px; box-shadow:0 3px 0 #d99c00; top:5px; }
+    #btnPause { font-size:12px; padding:4px 9px; top:5px; right:5px; border-width:2px; }
     #timer::before { font-size:9px; }
     body.playing h1 { visibility:hidden; }
     #stages { flex-wrap:wrap; gap:2px; margin-top:2px; }
@@ -566,6 +579,7 @@
   <div class="seats" id="seats"></div>
   <div id="table">
     <div id="timer">60.0</div>
+    <button id="btnPause" type="button">⏸ 一時停止</button>
     <div id="plate"></div>
     <div id="meSay"></div>
     <div class="skills">
@@ -581,6 +595,7 @@
 <div id="flashFx"></div>
 
 <div id="overlay"><div class="box" id="ovbox"></div></div>
+<div id="tut"><div class="tbox"><div class="th" id="tutHead"></div><div class="tb" id="tutBody"></div><button class="big" id="btnTut" type="button"></button></div></div>
 
 <script>
 // ===== ことば(日本語・英語) =====
@@ -857,6 +872,8 @@ const STAGE_LIST = [
   { id:"kekkon",  icon:"💒", name:["結婚式","Wedding"] },
   { id:"solo",    icon:"🍣", name:["一人で晩餐","Dining solo"] },
 ];
+// むずかしさ(★1〜5)。ルールの多さと、手がかりの読みにくさから決めた目安
+const STAGE_DIFF = { family:1, friends:2, shinseki:2, hanami:2, goukon:3, office:3, nabe:3, solo:3, settai:4, kekkon:4 };
 const STAGES = {
   friends: {
     judge:{ short:["幹事","Sato"], full:()=>[ "幹事 サトウさん", `Sato-san — ${T("kanji")}` ], rating:()=>["幹事の評価", "Organizer's rating"], ruleRating:()=>["幹事の評価", `The ${T("kanji")}'s rating`],
@@ -865,14 +882,12 @@ const STAGES = {
     friends: FRIENDS, heads:[0,1,2], idle: KANJI_IDLE, words:["kanji","nijikai","tatemae","ky"],
     start:["かんぱーい！ 遠慮なくどうぞ。……本当に遠慮しなかったら、見てますけどね","Kanpai! Don't hold back. …If you actually don't hold back, I'm watching."],
     title2:["今夜の戦場：飲み会","Tonight's Battlefield: A Dinner Party"],
-    prologue2:()=>[`<p>あなたは日本で働きはじめたばかり。今夜は、職場の友だち3人との飲み会。テーブルには、日本の料理を盛った大皿が3枚。</p>
-      <p>幹事のサトウさんが、そっと耳打ちしてきた。<br>「二次会には、<b>空気が読める人</b>だけを呼ぶつもりなんだ。空気が読めない人が来ると、大惨事になるからね。……去年は、お店がひとつ地図から消えた」</p>
-      <p>友だちは「わたしはいいよ〜」と言いながら、お腹を雷のように鳴らすだろう。近所の犬が吠えだすレベルで。それでも本人は、最後まで認めない。</p>
-      <p>さあ、空気を読みながら、お腹も満たせるか。</p>`,
-      `<p>You've just started working in Japan. Tonight is a dinner party with three friends from work. On the table: three big shared plates of Japanese food.</p>
-      <p>Sato-san, the ${T("kanji")}, leans in and whispers:<br>"I'm only inviting people who can <b>read the air</b> to the ${T("nijikai")}. If someone who can't read the air shows up, it's a disaster. …Last year, a restaurant vanished from the map."</p>
-      <p>Your friends will say "Oh, I'm fine~" while their stomachs roar like thunder — loud enough to make the neighbor's dog start barking. They will deny it to the very end.</p>
-      <p>Can you read the air — and still get your fill?</p>`],
+    prologue2:()=>[`<p>あなたは日本で働きはじめたばかり。今夜は、職場の友だち3人との飲み会。テーブルには大皿が3枚。</p>
+      <p>幹事のサトウさんが、そっと耳打ちしてきた。<br>「二次会には、<b>空気が読める人</b>だけを呼ぶ。去年は、お店がひとつ地図から消えた」</p>
+      <p>友だちは「いいよ〜」と言いながら、お腹を雷のように鳴らすだろう。</p>`,
+      `<p>You've just started working in Japan. Tonight: a dinner party with three work friends and three big shared plates.</p>
+      <p>Sato-san, the ${T("kanji")}, leans in and whispers:<br>"I'm only inviting people who can <b>read the air</b> to the ${T("nijikai")}. Last year, a restaurant vanished from the map."</p>
+      <p>Your friends will say "I'm fine~" while their stomachs roar like thunder.</p>`],
     extraRule:null,
   },
   office: {
@@ -891,18 +906,16 @@ const STAGES = {
     words:["sontaku","bureiko","kohai","kamiza"],
     start:["では、社長からひと言……（3分経過）……（7分経過）……かんぱーい！","First, a few words from the President… (3 minutes later) …(7 minutes later) …Kanpai!"],
     title2:["今夜の戦場：会社の飲み会","Tonight's Battlefield: The Office Party"],
-    prologue2:()=>[`<p>入社2年目。今夜は、会社の飲み会。テーブルには、社長、部長、そして今年入った後輩のコンドウくん。大皿が3枚。</p>
-      <p>上司のタナカ課長が、そっと耳打ちしてきた。<br>「いいか。<b>社長が最初の一口を食べるまで、絶対に箸をつけるな</b>。先につけたら……来年、君の机は倉庫になる。あと、社長が<b>『今日は無礼講だ』</b>と言っても、信じるな。あれは罠だ」</p>
-      <p>課長はさらに続けた。<br>「それと、<b>後輩のコンドウは、遠慮して自分からは食べない</b>。去年の君と同じだ。……先輩として、気づいてやれ」</p>
-      <p>上にも、下にも、気をつかう。さあ、お腹も満たせるか。</p>`,
-      `<p>Your second year at the company. Tonight: the office party. At the table: the President, the Buchō (department head), and Kondō — your new kōhai who joined this year. Three big shared plates.</p>
-      <p>Your boss, Tanaka-kachō, leans in and whispers:<br>"Listen. <b>Do NOT touch your chopsticks until the President takes the first bite.</b> If you do… next year your desk will be in the storage room. And if the President says <b>'No formalities tonight!'</b> — don't believe it. It's a trap."</p>
-      <p>He continues:<br>"Also — <b>Kondō is too shy to take any food himself.</b> Just like you last year. …You're his senpai now. Notice it."</p>
-      <p>Care for those above you AND below you. Can you still get your fill?</p>`],
+    prologue2:()=>[`<p>入社2年目。今夜は、会社の飲み会。テーブルには、社長、部長、後輩のコンドウくん。</p>
+      <p>タナカ課長が、そっと耳打ちしてきた。<br>「<b>社長が最初の一口を食べるまで、箸をつけるな</b>。それと、社長が<b>『今日は無礼講だ』</b>と言っても、信じるな。あれは罠だ」</p>
+      <p>「あと、<b>後輩のコンドウは、遠慮して自分からは食べない</b>。先輩として、気づいてやれ」</p>`,
+      `<p>Your second year at the company. Tonight: the office party. At the table: the President, the Buchō (department head), and Kondō, your new kōhai. Three big shared plates.</p>
+      <p>Tanaka-kachō leans in and whispers:<br>"<b>Do NOT touch your chopsticks until the President takes the first bite.</b> And if he says <b>'No formalities tonight!'</b> — don't believe it. It's a trap."</p>
+      <p>"Also, <b>Kondō is too shy to take food himself.</b> You're his senpai now. Notice it."</p>`],
     extraRule:()=>({ icon:"🏢", title:L("会社の飲み会だけの決まり","Office party rules"),
-      body:L(`<div class="rule">① <b>社長が最初の一口</b>を食べるまで、だれも箸をつけてはいけません。先に取ると大きく減点です。<br>社長に最初の一口を「すすめる」と、大きく加点です。これを<b>忖度</b>といいます。<br>② 社長が「<b>今日は無礼講だ！</b>」と言っても、すぐに取ってはいけません。真に受けると大きく減点です。<br>③ <b>後輩のコンドウくん</b>は、いつもはらぺこです。でも遠慮して、自分からはほとんど取りません。気づいて「すすめる」と加点です。</div>
+      body:L(`<div class="rule">① <b>社長が最初の一口</b>を食べるまで、だれも箸をつけてはいけません。先に取ると大きく減点です。最初の一口を「すすめる」と、大きく加点です。これを<b>忖度</b>といいます。<br>② 社長が「<b>今日は無礼講だ！</b>」と言っても、すぐに取ってはいけません。真に受けると大きく減点です。<br>③ <b>後輩のコンドウくん</b>は、いつもはらぺこですが、遠慮して自分からは取りません。気づいて「すすめる」と加点です。</div>
         <p>無礼講とは、「礼儀はいらない」という意味の、礼儀のテストです。</p>`,
-        `<div class="rule">① Nobody touches the food until <b>the President takes the first bite</b>. Go first and your rating drops hard.<br>Offer the President the first bite and your rating jumps. This is called <b>${T("sontaku")}</b>.<br>② When the President shouts "<b>No formalities tonight!</b>" — do NOT grab food right away. Believe it and your rating crashes.<br>③ <b>Your kōhai Kondō</b> is always starving — but too shy to take food himself. Notice it and <b>offer</b> him some for a boost.</div>
+        `<div class="rule">① Nobody touches the food until <b>the President takes the first bite</b>. Go first and your rating drops hard. Offer him the first bite for a big boost. This is called <b>${T("sontaku")}</b>.<br>② When the President shouts "<b>No formalities tonight!</b>", don't grab food right away. Believe it and your rating crashes.<br>③ <b>Your kōhai Kondō</b> is starving but too shy to take any. Notice it and <b>offer</b> him some for a boost.</div>
         <p>${T("bureiko")} means "no manners needed." <i>"No manners tonight!" — yeah, that's the bait. Grab the food first, and you just sealed your fate.</i></p>`) }),
   },
 };
@@ -925,18 +938,16 @@ Object.assign(STAGES, {
     start:["はい、いただきます！ ……言った？ 全員、言った？","Okay — itadakimasu! …Did you say it? Did EVERYONE say it?"],
     title2:["今夜の戦場：家族の食卓","Tonight's Battlefield: The Family Table"],
     prologue2:()=>[`<p>久しぶりの実家。今夜は、家族そろっての晩ごはん。テーブルには、お母さん自慢の大皿が3枚。</p>
-      <p>お母さんが、そっと耳打ちしてきた。<br>「いつも不思議なんだけど、どうして最後の1個って、だれも食べようとしないのかしら。<b>残されると、ひっぱたきたくなるくらい悲しくなるのよ</b>」</p>
-      <p>家族の前なら、少しくらいの失敗は許される。……お母さんの右手を見るかぎり、たぶん。</p>
-      <p>さあ、家族の空気を読みながら、お腹も満たせるか。</p>`,
-      `<p>Back at your parents' place after a long time. Tonight: dinner with the whole family. On the table: three of Mom's signature big plates.</p>
-      <p>Mom leans in and whispers:<br>"I'll never understand it. Why does nobody ever eat the last one? <b>When it's left on the plate, I get so sad I could slap someone.</b>"</p>
-      <p>In front of family, small mistakes are forgiven. …Judging by Mom's right hand, probably.</p>
-      <p>Can you read the family air — and still get your fill?</p>`],
+      <p>お母さんが、そっと耳打ちしてきた。<br>「どうして最後の1個って、だれも食べようとしないのかしら。<b>残されると、ひっぱたきたくなるくらい悲しくなるのよ</b>」</p>
+      <p>家族の前なら、少しの失敗は許される。……お母さんの右手を見るかぎり、たぶん。</p>`,
+      `<p>Back at your parents' place. Tonight: dinner with the whole family and three of Mom's signature big plates.</p>
+      <p>Mom leans in and whispers:<br>"Why does nobody ever eat the last one? <b>When it's left on the plate, I get so sad I could slap someone.</b>"</p>
+      <p>In front of family, small mistakes are forgiven. …Judging by Mom's right hand, probably.</p>`],
     extraRule:()=>({ icon:"🏠", title:L("家族の食卓だけの決まり","Family table rules"),
       body:L(`<div class="rule">家族なので、<b>減点はすべて半分</b>です。はじめて遊ぶ人にぴったりのステージです。</div>
-        <p>ただし、お父さんの「父さんはいいから」は、毎回ウソです。お父さんのお腹は、いつもぺこぺこです。</p>`,
+        <p>ただし、お父さんの「父さんはいいから」は、毎回ウソです。</p>`,
         `<div class="rule">It's family, so <b>every penalty is cut in half</b>. The perfect stage for beginners.</div>
-        <p>However, Dad's "I'm fine, you kids eat" is a lie. Every time. <i>Says "I'm good," but his belly's on repeat — Dad's been starving since he took his seat.</i></p>`) }),
+        <p>However, Dad's "I'm fine, you kids eat" is a lie. Every time. <i>Says "I'm good," but his belly's on repeat.</i></p>`) }),
     verdicts:()=>[
       ["🎉 ミッション成功！！ お母さんが、こっそりアイスをくれた！ 家族の中での株が上がりました","🎉 MISSION COMPLETE!! Mom slips you ice cream on the sly — your family ranking just went sky-high!"],
       ["😇 空気は読めた。でもお腹はぺこぺこ。夜中に、こっそり冷蔵庫をあさろう","😇 You read the air, but your stomach's bare — midnight fridge raid, tiptoe down the stair."],
@@ -961,21 +972,16 @@ Object.assign(STAGES, {
     words:["goukon","lemon","toriwake","ninzu"],
     start:["かんぱーい！ じゃあ、まずは自己紹介から〜（全員の目が泳いでいる）","Kanpai! Let's start with introductions~ (everyone's eyes are darting around)"],
     title2:["今夜の戦場：合コン","Tonight's Battlefield: A Group Blind Date"],
-    prologue2:()=>[`<p>友だちに頼まれて、人数合わせの合コン。テーブルには、初対面の3人。そして大皿が3枚。もちろん、唐揚げもある。</p>
-      <p>幹事のミキさんが、そっと耳打ちしてきた。<br>「いい？ 合コンは、料理の取り方で全部バレるの。あと、<b>唐揚げにレモンを勝手にかけたら、その瞬間に試合終了</b>だからね」</p>
-      <p>ミキさんは、さらに声をひそめた。<br>「それと、<b>リョウくんの熱視線</b>に気をつけて。あの人、今夜のアバンチュールに本気だから。<b>ウインク</b>されたら、ちゃんと受けとめてあげて。……ただし、<b>目にゴミが入っただけ</b>のこともあるからね」</p>
-      <p>全員、笑顔。でも全員、相手をじっくり観察している。テーブルの上を、熱視線と唐揚げの湯気が行きかう。</p>
-      <p>さあ、恋の空気を読みながら、お腹も満たせるか。</p>`,
-      `<p>A friend begged you to fill a seat at a ${T("goukon")}. At the table: three people you've never met. And three big shared plates. Fried chicken included, of course.</p>
-      <p>Miki-san, the ${T("kanji")}, leans in and whispers:<br>"Listen. At a goukon, how you take food reveals EVERYTHING. And <b>if you squeeze lemon on the fried chicken without asking — game over. Instantly.</b>"</p>
-      <p>She lowers her voice even more:<br>"Also — watch out for <b>Ryō-kun's smoldering gaze</b>. He's dead serious about a little <i>aventure</i> tonight. If he <b>winks</b> at you, catch it and play along. …But sometimes he's just <b>got something in his eye</b>."</p>
-      <p>Everyone is smiling. Everyone is also studying everyone very, very closely. <i>Hot gazes flying, the karaage's frying — one wrong move and somebody's crying.</i></p>
-      <p>Can you read the romantic air — and still get your fill?</p>`],
+    prologue2:()=>[`<p>友だちに頼まれて、人数合わせの合コン。初対面の3人と、唐揚げの大皿が並ぶ。</p>
+      <p>幹事のミキさんが、そっと耳打ちしてきた。<br>「合コンは、料理の取り方で全部バレるの。<b>唐揚げにレモンを勝手にかけたら、試合終了</b>よ」</p>
+      <p>「それと、<b>リョウくんのウインク</b>は、受けとめてあげて。……ただし、<b>目にゴミが入っただけ</b>のこともあるからね」</p>`,
+      `<p>A friend begged you to fill a seat at a ${T("goukon")}. At the table: three strangers and three big shared plates. Fried chicken included, of course.</p>
+      <p>Miki-san, the ${T("kanji")}, leans in and whispers:<br>"At a goukon, how you take food reveals EVERYTHING. And <b>if you squeeze lemon on the fried chicken without asking — game over.</b>"</p>
+      <p>"Also, if <b>Ryō-kun winks</b>, play along. …But sometimes he's just <b>got something in his eye</b>."</p>`],
     extraRule:()=>({ icon:"💘", title:L("合コンだけの決まり","Group date rules"),
-      body:L(`<div class="rule">① 途中で「<b>唐揚げにレモンをかけますか？</b>」と出ます。<br><b>みんなに聞く</b>と加点、<b>だまってかける</b>と大きく減点です。<br>② <b>リョウくんが、ときどきウインク</b>してきます。本気のウインクか、目にゴミが入っただけかは、<b>（　）の中のしぐさ</b>で見分けます。<br><b>本気のウインク</b>：ウインクを返すと加点。おしぼりを渡すと、ムードが台無しで減点。<br><b>目にゴミ</b>：おしぼりを渡すと加点。ウインクを返すと、気まずくて減点。<br>放っておくと、リョウくんがすねて、場の空気が悪くなります。</div>
-        <p>この問題で、日本では毎年いくつもの恋が終わっています（たぶん）。熱視線は、受けとめても、よけても、やけどします。</p>`,
-        `<div class="rule">① At some point you'll be asked: "<b>Lemon on the fried chicken?</b>"<br><b>Ask everyone</b> first and your rating goes up. <b>Just squeeze it</b> and your rating crashes.<br>② <b>Ryō-kun will wink at you</b> now and then. Is it a real wink — or just something in his eye? Read the <b>gesture in (parentheses)</b>.<br><b>Real wink</b>: wink back for a boost. Hand him a towel and you kill the mood.<br><b>Something in his eye</b>: hand him a towel for a boost. Wink back and it gets awkward.<br>Ignore him and he sulks — and the whole table's mood sours.</div>
-        <p><i>Squeeze that lemon with no warning, and your love life's gone by morning.</i> (Probably.) <i>Catch the wink, don't blink, or the whole romance will sink.</i></p>`) }),
+      body:L(`<div class="rule">① 途中で「<b>唐揚げにレモンをかけますか？</b>」と出ます。<b>みんなに聞く</b>と加点、<b>だまってかける</b>と大きく減点です。<br>② <b>リョウくんが、ときどきウインク</b>してきます。本気か、目にゴミかは、<b>（　）の中のしぐさ</b>で見分けます。<br><b>本気のウインク</b>：ウインクを返すと加点。おしぼりを渡すと減点。<br><b>目にゴミ</b>：おしぼりを渡すと加点。ウインクを返すと減点。<br>放っておくと、リョウくんがすねます。</div>`,
+        `<div class="rule">① At some point you'll be asked: "<b>Lemon on the fried chicken?</b>" <b>Ask everyone</b> first and your rating goes up. <b>Just squeeze it</b> and your rating crashes.<br>② <b>Ryō-kun winks at you</b> now and then. Real wink or something in his eye? Read the <b>gesture in (parentheses)</b>.<br><b>Real wink</b>: wink back for a boost; hand him a towel and the mood dies.<br><b>Something in his eye</b>: hand him a towel for a boost; wink back and it gets awkward.<br>Ignore him and he sulks.</div>
+        <p><i>Squeeze that lemon with no warning, and your love life's gone by morning.</i></p>`) }),
   },
   settai: {
     judge:{ short:["取引先","Mori"], full:()=>["取引先の社長 モリさん", "President Mori (the client)"], rating:()=>["取引先の評価", "Client's rating"], ruleRating:()=>["取引先の評価", "The client's rating"],
@@ -994,19 +1000,13 @@ Object.assign(STAGES, {
     words:["settai","jirei","nemawashi"],
     start:["本日は、どうも。……さて、どんなおもてなしか、楽しませてもらいましょう","Thank you for having us. …Now then. Let's see how you entertain us."],
     title2:["今夜の戦場：取引先の接待","Tonight's Battlefield: Entertaining a Client"],
-    prologue2:()=>[`<p>入社1年目。今夜は、大事な取引先の接待。上座には取引先のモリ社長。テーブルには、取引先のハヤシ専務、上司のイトウ部長、キムラ先輩。大皿が3枚。</p>
-      <p>キムラ先輩が、そっと耳打ちしてきた。<br>「いいか。今日、気をつかう相手は<b>取引先の2人だけ</b>だ。部長とおれのことは気にするな。むしろ、困ったら助けてやる。……ただし、取引先の<b>『もう1つどうぞ』は、たいてい社交辞令</b>だ。受けたら負け。<b>ときどき本気がまじる</b>。本気を断っても負け。<b>言葉じゃない。目と手を見ろ</b>」</p>
-      <p>笑顔の奥で、全員が計算している。</p>
-      <p>さあ、取引先の空気を読みながら、契約もお腹も守れるか。</p>`,
-      `<p>Your first year at the company. Tonight: ${T("settai")} — entertaining an important client. In the seat of honor: the client, President Mori. At the table: the client's Director Hayashi, your boss Itō-buchō, and Kimura-senpai. Three big shared plates.</p>
-      <p>Kimura-senpai leans in and whispers:<br>"Listen. Tonight you only need to care about <b>the two clients</b>. Don't worry about the Buchō or me — we've got your back. …But <b>when the client says 'Please, have another' — it's usually ${T("jirei")}.</b> Accept it and you lose. <b>Sometimes they actually mean it.</b> Refuse a sincere offer and you also lose. <b>Don't listen to the words. Watch their eyes and hands.</b>"</p>
-      <p>Behind every smile, everyone is calculating.</p>
-      <p>Can you read the client's air — and protect both the deal and your stomach?</p>`],
+    prologue2:()=>[`<p>入社1年目。今夜は、大事な取引先の接待。上座には取引先のモリ社長。ほかに、ハヤシ専務、イトウ部長、キムラ先輩。</p>
+      <p>キムラ先輩が、そっと耳打ちしてきた。<br>「気をつかう相手は<b>取引先の2人だけ</b>。部長とおれは味方だ。取引先の<b>『もう1つどうぞ』は、たいてい社交辞令</b>。でも<b>ときどき本気</b>だ。<b>言葉じゃない。目と手を見ろ</b>」</p>`,
+      `<p>Your first year at the company. Tonight: ${T("settai")}, entertaining a client. In the seat of honor: President Mori. Also: Director Hayashi (client), your boss Itō-buchō, and Kimura-senpai.</p>
+      <p>Kimura-senpai leans in and whispers:<br>"Care only about <b>the two clients</b>. The Buchō and I have your back. <b>'Please, have another' is usually ${T("jirei")}</b> — but <b>sometimes they mean it.</b> <b>Don't listen to the words. Watch their eyes and hands.</b>"</p>`],
     extraRule:()=>({ icon:"🍶", title:L("接待だけの決まり","Client dinner rules"),
-      body:L(`<div class="rule">① 取引先が「<b>もう1つどうぞ</b>」と何度もすすめてきます。社交辞令か本気かは、<b>毎回ちがいます</b>。言葉ではなく、<b>（　）の中のしぐさ</b>で見分けます。<br><b>社交辞令</b>：受けると減点、断ると加点。<b>本気</b>：受けると大きく加点、断ると減点。<br>② <b>イトウ部長とキムラ先輩は味方</b>です。先に取っても減点されません。すすめても点は動きません。ときどき、<b>専務のお腹の具合</b>を、こっそり教えてくれます。</div>
-        <p>本気かどうかは、目を見れば分かります。……分かるはずです。</p>`,
-        `<div class="rule">① The clients will keep urging you: "<b>Please, have another.</b>" Polite or sincere <b>changes every time</b>. Ignore the words — read the <b>gesture in (parentheses)</b>.<br><b>Just ${T("jirei")}</b>: accept and lose points, refuse and gain points. <b>Sincere</b>: accept for a big boost, refuse and lose points.<br>② <b>Itō-buchō and Kimura-senpai are on your side.</b> Taking food before them costs nothing, and offering them food does nothing. Now and then they'll whisper <b>how hungry the Director is</b>.</div>
-        <p><i>The truth's in the eyes, not the words they say — at least in theory. Good luck today.</i></p>`) }),
+      body:L(`<div class="rule">① 取引先が「<b>もう1つどうぞ</b>」と何度もすすめてきます。社交辞令か本気かは<b>毎回ちがいます</b>。<b>（　）の中のしぐさ</b>で見分けます。<br><b>社交辞令</b>：受けると減点、断ると加点。<b>本気</b>：受けると大きく加点、断ると減点。<br>② <b>イトウ部長とキムラ先輩は味方</b>です。先に取っても減点されず、すすめても点は動きません。ときどき、<b>専務のお腹の具合</b>をこっそり教えてくれます。</div>`,
+        `<div class="rule">① The clients keep urging you: "<b>Please, have another.</b>" Polite or sincere <b>changes every time</b>. Read the <b>gesture in (parentheses)</b>.<br><b>Just ${T("jirei")}</b>: accept and lose points, refuse and gain points. <b>Sincere</b>: accept for a big boost, refuse and lose points.<br>② <b>Itō-buchō and Kimura-senpai are on your side.</b> Taking food before them costs nothing, and offering them food does nothing. They may whisper <b>how hungry the Director is</b>.</div>`) }),
   },
   shinseki: {
     judge:{ short:["おばあちゃん","Grandma"], full:()=>["おばあちゃん", "Grandma (undefeated feeder)"], rating:()=>["おばあちゃんの評価", "Grandma's rating"], ruleRating:()=>["おばあちゃんの評価", "Grandma's rating"],
@@ -1025,18 +1025,16 @@ Object.assign(STAGES, {
     words:["omotenashi","osechi","otoshidama"],
     start:["よう来たねえ！ さあさあ、遠慮しないで、たーんと食べなさい！","Welcome, welcome! Now don't be shy — eat, eat, EAT!"],
     title2:["今夜の戦場：親戚の集まり","Tonight's Battlefield: The Family Reunion"],
-    prologue2:()=>[`<p>お正月。親戚の集まり。テーブルには、おじさん、おばさん、いとこ。そして、おばあちゃん手作りの大皿が3枚。</p>
-      <p>いとこが、そっと耳打ちしてきた。<br>「気をつけて。<b>ここでは遠慮すると負け</b>だ。おばあちゃんは、食べない人を見つけると、自動で盛ってくる」</p>
-      <p>そう。ここは、遠慮という文化が通用しない、日本でただひとつの場所。</p>
-      <p>さあ、おばあちゃんの愛を受けとめながら、満腹度を守れるか。</p>`,
-      `<p>New Year's. A family reunion. At the table: your uncle, your auntie, your cousin. And three big plates of Grandma's homemade food.</p>
+    prologue2:()=>[`<p>お正月。親戚の集まり。おじさん、おばさん、いとこ、そしておばあちゃん手作りの大皿が並ぶ。</p>
+      <p>いとこが、そっと耳打ちしてきた。<br>「気をつけて。<b>ここでは遠慮すると負け</b>だ。食べない人を見つけると、おばあちゃんは自動で盛ってくる」</p>
+      <p>遠慮が通用しない、日本でただひとつの場所。</p>`,
+      `<p>New Year's. A family reunion. At the table: your uncle, auntie and cousin, and three big plates of Grandma's homemade food.</p>
       <p>Your cousin leans in and whispers:<br>"Careful. <b>Here, holding back is how you LOSE.</b> If Grandma spots anyone not eating, she auto-serves them."</p>
-      <p>Yes. This is the one place in Japan where the culture of restraint simply does not work.</p>
-      <p>Can you accept Grandma's love — and survive your fullness meter?</p>`],
+      <p>The one place in Japan where restraint simply doesn't work.</p>`],
     extraRule:()=>({ icon:"👵", title:L("親戚の集まりだけの決まり（逆転）","Family reunion rules (reversed!)"),
-      body:L(`<div class="rule">① ここでは<b>遠慮すると減点</b>です。<br>しばらく食べないでいると、おばあちゃんが「遠慮しないで！」と言って、料理を<b>勝手に盛って</b>きます（そのまま食べます）。<br>自分から食べると、少し加点です。食べたそうな人より先に取っても、ここでは減点されません。<br>② <b>おばさんの質問攻め</b>が2回あります（「彼女できたの？」「結婚はまだ？」など）。<b>笑ってごまかす</b>と加点。<b>聞き返す</b>と、場が凍って減点。答えないでいると、おばさんの話が止まらず、${ASK_LOCK}秒、箸を持てません。</div>
-        <p>おばあちゃんは、あなたの「もうお腹いっぱい」を、聞こえないふりをします。</p>`,
-        `<div class="rule">① Here, <b>holding back costs you points.</b><br>Go too long without eating and Grandma will shout "Don't be shy!" and <b>serve you food herself</b> (you will eat it).<br>Eating on your own earns a few points. Taking food before hungry relatives is NOT penalized here.<br>② <b>Auntie's interrogation</b> comes twice ("Seeing anyone yet?" "Still not married?"…). <b>Laugh it off</b> for a boost. <b>Ask her back</b> and the room freezes — rating drops. Stay silent and she won't stop talking: no eating for ${ASK_LOCK}s.</div>
+      body:L(`<div class="rule">① ここでは<b>遠慮すると減点</b>です。しばらく食べないと、おばあちゃんが「遠慮しないで！」と、料理を<b>勝手に盛って</b>きます（そのまま食べます）。自分から食べると、少し加点です。食べたそうな人より先に取っても、減点されません。<br>② <b>おばさんの質問攻め</b>が2回あります（「彼女できたの？」など）。<b>笑ってごまかす</b>と加点。<b>聞き返す</b>と、場が凍って減点。答えないと、${ASK_LOCK}秒、箸を持てません。</div>
+        <p>おばあちゃんに「もうお腹いっぱい」は、聞こえません。</p>`,
+        `<div class="rule">① Here, <b>holding back costs you points.</b> Go too long without eating and Grandma shouts "Don't be shy!" and <b>serves you herself</b> (you will eat it). Eating on your own earns a few points. Taking food first is NOT penalized here.<br>② <b>Auntie's interrogation</b> comes twice ("Seeing anyone yet?"…). <b>Laugh it off</b> for a boost. <b>Ask her back</b> and the room freezes. Stay silent and you can't eat for ${ASK_LOCK}s.</div>
         <p><i>You say "I'm full," Grandma says "What's that?" — another bowl lands right where your stomach's at.</i></p>`) }),
     verdicts:()=>[
       ["🎉 ミッション成功！！ おばあちゃんから、特大のお年玉！「また来なさいよ」","🎉 MISSION COMPLETE!! Grandma hands you New Year's money with a grin — 'Come back soon, dear — you're always welcome in!'"],
@@ -1063,17 +1061,14 @@ Object.assign(STAGES, {
     start:["いいか、鍋は戦だ。……おれが『よし』と言うまで、だれも動くな","Listen. Hot pot is war. …Nobody moves until I say 'GO.'"],
     title2:["今夜の戦場：鍋パーティー","Tonight's Battlefield: The Hot-Pot Party"],
     prologue2:()=>[`<p>冬。友だちの家で、鍋パーティー。テーブルの真ん中で、大きな土鍋がぐつぐつ煮えている。</p>
-      <p>友だちのワタナベさんが、そっと耳打ちしてきた。<br>「気をつけて。今日は<b>鍋奉行</b>のゴトウさんがいる。<b>ゴトウさんが『よし』と言う前に具を取ったら、その場で打ち首</b>だから。……あと、<b>アクには絶対にさわらないで</b>」</p>
-      <p>鍋奉行とは、鍋のすべてを支配する者。おたまは、その権力のしるしである。</p>
-      <p>さあ、奉行の顔色を読みながら、お腹も満たせるか。</p>`,
-      `<p>Winter. A hot-pot party at a friend's place. In the middle of the table, a huge clay pot bubbles away.</p>
-      <p>Your friend Watanabe-san leans in and whispers:<br>"Careful. Gotō-san is here tonight — the ${T("bugyo")}. <b>Take anything before he says 'GO' and you'll be sentenced on the spot.</b> (A bugyō was a samurai-era magistrate. He takes this VERY seriously.) …And <b>never, ever touch the ${T("aku")}.</b>"</p>
-      <p>The Nabe-bugyō rules over everything in the pot. The ladle is his scepter.</p>
-      <p>Can you read the Bugyō's face — and still get your fill?</p>`],
+      <p>ワタナベさんが、そっと耳打ちしてきた。<br>「今日は<b>鍋奉行</b>のゴトウさんがいる。<b>『よし』と言う前に具を取ったら、その場で打ち首</b>だから。……あと、<b>アクには絶対にさわらないで</b>」</p>
+      <p>鍋奉行とは、鍋のすべてを支配する者。おたまは、その権力のしるしである。</p>`,
+      `<p>Winter. A hot-pot party at a friend's place. A huge clay pot bubbles in the middle of the table.</p>
+      <p>Watanabe-san leans in and whispers:<br>"Gotō-san, the ${T("bugyo")}, is here tonight. <b>Take anything before he says 'GO' and you'll be sentenced on the spot.</b> (A bugyō was a samurai-era magistrate.) …And <b>never touch the ${T("aku")}.</b>"</p>
+      <p>The Nabe-bugyō rules everything in the pot. The ladle is his scepter.</p>`],
     extraRule:()=>({ icon:"🍲", title:L("鍋パーティーだけの決まり","Hot-pot party rules"),
-      body:L(`<div class="rule">ここでは、大皿のかわりに<b>鍋の具</b>を取ります。<br>① 具に「<b>⏳ 煮込み中</b>」と出ている間は、取ってはいけません。奉行が「よし！」と言うまで待ちます。先に取ると大きく減点です。奉行はときどき、新しい具を足します（足した具は、また煮込み中になります）。<br>② 途中で「<b>アクが浮いてきた</b>」と出ます。<b>奉行に知らせる</b>と加点、<b>自分ですくう</b>と大きく減点です。<br>③ アクを<b>8秒放っておく</b>と、鍋が苦くなって減点です。そのあとは具が苦くなり、食べたときの<b>満足度の上がり方が4割へります</b>。</div>
-        <p>手伝うことが、いつも親切とはかぎりません。おたまは、奉行の魂です。</p>`,
-        `<div class="rule">Here, instead of shared plates, you take from <b>the pot</b>.<br>① While an ingredient shows "<b>⏳ Simmering</b>", do NOT take it. Wait until the Bugyō says "GO!" Take it early and your rating drops hard. Now and then the Bugyō adds new ingredients (and they start simmering again).<br>② At some point, "<b>${T("aku")} is floating up</b>." <b>Tell the Bugyō</b> and your rating goes up. <b>Skim it yourself</b> and your rating crashes.<br>③ <b>Ignore the foam for 8 seconds</b> and the pot turns bitter: your rating drops, and from then on every bite gives you <b>40% less satisfaction</b>.</div>
+      body:L(`<div class="rule">ここでは、大皿のかわりに<b>鍋の具</b>を取ります。<br>① 具に「<b>⏳ 煮込み中</b>」と出ている間は、取れません。奉行が「よし！」と言うまで待ちます。先に取ると大きく減点です。奉行はときどき新しい具を足します（また煮込み中になります）。<br>② 途中で「<b>アクが浮いてきた</b>」と出ます。<b>奉行に知らせる</b>と加点、<b>自分ですくう</b>と大きく減点です。<br>③ アクを<b>8秒放っておく</b>と、鍋が苦くなって減点です。そのあとは、食べたときの<b>満足度の上がり方が4割へります</b>。</div>`,
+        `<div class="rule">Here, you take from <b>the pot</b> instead of shared plates.<br>① While an ingredient shows "<b>⏳ Simmering</b>", don't take it. Wait for the Bugyō's "GO!" Take it early and your rating drops hard. He sometimes adds new ingredients (simmering again).<br>② At some point, "<b>${T("aku")} is floating up</b>." <b>Tell the Bugyō</b> and your rating goes up. <b>Skim it yourself</b> and your rating crashes.<br>③ <b>Ignore the foam for 8 seconds</b> and the pot turns bitter: your rating drops, and every bite gives <b>40% less satisfaction</b>.</div>
         <p><i>Don't touch the ladle, don't touch the pot — the Bugyō's in charge, and you are not.</i></p>`) }),
     verdicts:()=>[
       ["🎉 ミッション成功！！ 奉行から「〆の雑炊、君がよそっていいぞ」と言われた！ 鍋パーティーで最高の名誉です","🎉 MISSION COMPLETE!! The Bugyō says, 'You make the final porridge, it's your call' — the highest honor of them all."],
@@ -1099,18 +1094,16 @@ Object.assign(STAGES, {
     words:["hanami","chonaikai","bashotori","someiyoshino","kaika"],
     start:["えー、本日はお日柄もよく……桜もよく……えー……（5分経過）……かんぱーい！","Ahem. What a fine day… fine blossoms… ahem… (5 minutes later) …Kanpai!"],
     title2:["今日の戦場：町内会のお花見","Today's Battlefield: The Neighborhood Hanami"],
-    prologue2:()=>[`<p>春。引っ越してきたばかりの町で、町内会のお花見。桜の下のブルーシートに、ご近所の3人と、重箱が3つ。</p>
-      <p>となりのサイトウさんが、そっと耳打ちしてきた。<br>「気をつけて。会長は、新しく来た人をお花見で<b>査定</b>するの。<b>『だれか買い出しに…』と言われたら、それはあなたへの質問</b>よ。……あと、<b>記念写真のときに食べてたら、その写真が1年間、回覧板で回る</b>から」</p>
-      <p>ここでは、だれも桜を見ていない。全員、空気を見ている。</p>
-      <p>さあ、桜と空気を読みながら、お腹も満たせるか。</p>`,
-      `<p>Spring. You've just moved into a new neighborhood, and it's the ${T("chonaikai")} ${T("hanami")}. On a blue tarp under the cherry trees: three neighbors and three stacked lunch boxes.</p>
-      <p>Your neighbor Saitō-san leans in and whispers:<br>"Careful. The chairman uses hanami to <b>evaluate</b> newcomers. <b>When he says 'Could someone go buy drinks…?' — that question is for YOU.</b> …And <b>if you're eating during the group photo, that photo goes around the whole neighborhood for a year.</b>"</p>
-      <p>Here, nobody is looking at the blossoms. Everyone is looking at the air.</p>
-      <p>Can you read the blossoms and the air — and still get your fill?</p>`],
+    prologue2:()=>[`<p>春。引っ越してきたばかりの町で、町内会のお花見。ブルーシートに、ご近所の3人と重箱が3つ。</p>
+      <p>サイトウさんが、そっと耳打ちしてきた。<br>「会長は、お花見で新入りを<b>査定</b>するの。<b>『だれか買い出しに…』は、あなたへの質問</b>よ。あと、<b>記念写真で食べてたら、1年間、回覧板で回る</b>から」</p>
+      <p>ここでは、だれも桜を見ていない。全員、空気を見ている。</p>`,
+      `<p>Spring. You've just moved to a new neighborhood, and it's the ${T("chonaikai")} ${T("hanami")}. On a blue tarp under the cherry trees: three neighbors and three stacked lunch boxes.</p>
+      <p>Saitō-san leans in and whispers:<br>"The chairman uses hanami to <b>evaluate</b> newcomers. <b>'Could someone go buy drinks…?' — that question is for YOU.</b> …And <b>if you're eating during the group photo, it goes around the neighborhood for a year.</b>"</p>
+      <p>Nobody is looking at the blossoms. Everyone is looking at the air.</p>`],
     extraRule:()=>({ icon:"🌸", title:L("お花見だけの決まり","Hanami rules"),
       body:L(`<div class="rule">① 会長が「<b>だれか買い出しに…</b>」と2回言います。<b>行ってきます</b>と答えると加点。でも買い出しの間（${KAIDASHI_LOCK}秒）は食べられません。<b>聞こえないふり</b>をすると大きく減点です。<br>② 途中で「<b>📸 記念写真！</b>」と出ます。写真の間（${PHOTO_SEC}秒）に食べると大きく減点です。</div>
         <p>花より団子。……でもここでは、団子より空気です。</p>`,
-        `<div class="rule">① Twice, the chairman will say "<b>Could someone go buy drinks…?</b>" Answer <b>"I'll go!"</b> and your rating goes up — but you can't eat while you're out (${KAIDASHI_LOCK}s). <b>Pretend you didn't hear</b> and your rating crashes.<br>② At some point: "<b>📸 Group photo!</b>" Eat during the photo (${PHOTO_SEC}s) and your rating crashes.</div>
+        `<div class="rule">① Twice, the chairman says "<b>Could someone go buy drinks…?</b>" Answer <b>"I'll go!"</b> for a boost, but you can't eat while you're out (${KAIDASHI_LOCK}s). <b>Pretend you didn't hear</b> and your rating crashes.<br>② At some point: "<b>📸 Group photo!</b>" Eat during the photo (${PHOTO_SEC}s) and your rating crashes.</div>
         <p>${T("dango")}. <i>Blossoms up high, dumplings down low — but here it's the air you've gotta know.</i></p>`) }),
     verdicts:()=>[
       ["🎉 ミッション成功！！ 会長から「来年の場所取り、君に任せた」と言われた！ ……名誉です（たぶん）","🎉 MISSION COMPLETE!! The chairman says, 'Next year, you save our spot' — it's an honor… (probably), believe it or not."],
@@ -1136,19 +1129,15 @@ Object.assign(STAGES, {
     words:["nijikai","yokyo","imikotoba","kasane","kaihi"],
     start:["それでは、おふたりの結婚を祝って……かんぱーい！ ……あ、余興、だれかに急にお願いするかもです！","To the happy couple… KANPAI! …Oh, and I might suddenly ask someone to say a few words!"],
     title2:["今夜の戦場：結婚式の二次会","Tonight's Battlefield: The Wedding After-Party"],
-    prologue2:()=>[`<p>大学の友だちの結婚式があって、披露宴のあとの<b>二次会</b>に参加した。貸し切りのレストランで、ほかの招待客3人と同じテーブル。大皿が3枚。</p>
-      <p>となりのミホさんが、そっと耳打ちしてきた。<br>「気をつけて。幹事のサカモトさん、<b>余興のひと言を、急にふってくる</b>らしいよ。何回くるかは分からない。結婚式では『切る』『別れる』『終わる』みたいな<b>忌み言葉</b>は禁止だからね。……あと、<b>新郎のあいさつのときに食べてたら、一生言われる</b>よ」</p>
-      <p>マイクが、いつ回ってくるか分からない。</p>
-      <p>さあ、言葉と空気を選びながら、お腹も満たせるか。</p>`,
-      `<p>Your college friend got married, and after the reception, you joined the <b>${T("nijikai")}</b>. A rented-out restaurant. You share a table with three other guests and three big shared plates.</p>
-      <p>Miho-san, sitting next to you, leans in and whispers:<br>"Careful. I heard Sakamoto-san, the ${T("kanji")}, <b>suddenly asks people to say a few words</b>. Nobody knows how many times. At weddings, words like 'cut', 'break up' and 'end' are <b>${T("imikotoba")}</b> — totally forbidden. …And <b>if you're eating during the groom's thank-you speech, people will remember it forever.</b>"</p>
-      <p>You never know when the mic is coming.</p>
-      <p>Can you choose your words, read the air — and still get your fill?</p>`],
+    prologue2:()=>[`<p>大学の友だちの結婚式があって、披露宴のあとの<b>二次会</b>に参加した。貸し切りのレストランで、招待客3人と同じテーブル。</p>
+      <p>ミホさんが、そっと耳打ちしてきた。<br>「幹事のサカモトさん、<b>余興のひと言を、急にふってくる</b>らしいよ。『切る』『別れる』『終わる』みたいな<b>忌み言葉</b>は禁止。あと、<b>新郎のあいさつ中に食べてたら、一生言われる</b>よ」</p>`,
+      `<p>Your college friend got married, and after the reception, you joined the <b>${T("nijikai")}</b>. A rented-out restaurant, a table with three other guests, three big shared plates.</p>
+      <p>Miho-san leans in and whispers:<br>"I heard Sakamoto-san, the ${T("kanji")}, <b>suddenly asks people to say a few words</b>. Nobody knows how many times. Words like 'cut', 'break up' and 'end' are <b>${T("imikotoba")}</b> — forbidden. …And <b>if you're eating during the groom's speech, people will remember it forever.</b>"</p>`],
     extraRule:()=>({ icon:"💒", title:L("結婚式の二次会だけの決まり","Wedding after-party rules"),
-      body:L(`<div class="rule">① 幹事から急に、<b>余興のひと言</b>を頼まれます。<b>何回頼まれるかは秘密</b>です。2つの言い方から1つを選びます。<b>忌み言葉</b>（切る・別れる・終わる・重ね重ね など）が入っていないほうを選ぶと加点、入っているほうを選ぶと大きく減点です。<br>② 途中で「<b>🎤 新郎のあいさつ</b>」が${LETTER_SEC}秒あります。その間に取ると大きく減点です。</div>
-        <p>ちなみに、このゲームの最後に出る「お開き」も、お祝いの席で会の終わりを伝える言葉です。この国は、終わり方まで、おめでたいのです。</p>`,
-        `<div class="rule">① The ${T("kanji")} will suddenly hand you the mic for <b>a few words</b>. <b>How many times is a secret.</b> Pick one of two lines. Choose the one <b>without ${T("imikotoba")}</b> (cut, break up, end, again-and-again…) for a boost. Pick the one with them and your rating crashes.<br>② At some point: "<b>🎤 The groom's thank-you speech</b>" (${LETTER_SEC}s). Eat during it and your rating crashes.</div>
-        <p>Fun fact: the "party's over" screen at the end of this game uses ${T("ohiraki")}. <i>Even goodbye's a celebration in this nation — the party's over, but keep the elation.</i></p>`) }),
+      body:L(`<div class="rule">① 幹事から急に、<b>余興のひと言</b>を頼まれます。<b>何回かは秘密</b>です。2つの言い方から1つを選びます。<b>忌み言葉</b>（切る・別れる・終わる・重ね重ね など）が入っていないほうを選ぶと加点、入っているほうは大きく減点です。<br>② 途中で「<b>🎤 新郎のあいさつ</b>」が${LETTER_SEC}秒あります。その間に取ると大きく減点です。</div>
+        <p>この国は、会の終わり方まで、おめでたいのです（「お開き」）。</p>`,
+        `<div class="rule">① The ${T("kanji")} will suddenly hand you the mic for <b>a few words</b>. <b>How many times is a secret.</b> Pick one of two lines. Choose the one <b>without ${T("imikotoba")}</b> (cut, break up, end, again-and-again…) for a boost. Pick the other and your rating crashes.<br>② At some point: "<b>🎤 The groom's speech</b>" (${LETTER_SEC}s). Eat during it and your rating crashes.</div>
+        <p>Even the ending is a celebration (${T("ohiraki")}). <i>Even goodbye's a celebration in this nation.</i></p>`) }),
     verdicts:()=>[
       ["🎉 ミッション成功！！ 新郎新婦が、わざわざあなたの席まで来てお礼を言ってくれた！ ビンゴも、なぜか特賞だった","🎉 MISSION COMPLETE!! The happy couple came to thank you, how grand — and somehow the bingo grand prize landed in your hand!"],
       ["😇 余興は完ぺき。でもお腹はぺこぺこ。帰りに、駅前のラーメン屋に寄ろう","😇 Perfect toast, but your stomach's a drain — ramen by the station, then catch the last train."],
@@ -1175,12 +1164,12 @@ Object.assign(STAGES, {
     title2:["今夜の戦場：一人で晩餐","Tonight's Battlefield: Dining Solo"],
     prologue2:()=>[`<p>大皿、幹事、上司、取引先、おばあちゃん、奉行、会長、余興。……ぜんぶ乗りこえた。</p>
       <p>今夜は、<b>ひとり</b>。回転寿司のカウンター席。目の前を、皿がゆっくり流れていく。</p>
-      <p>ここには、すすめる相手も、ゆずる相手もいない。<b>最後の1皿</b>を取っても、だれも泣かない。日本には、ひとりで気軽に入れるお店が、たくさんある。</p>
-      <p>敵は、ただひとつ。<b>自分の財布</b>だ。さあ、心ゆくまで、でも予算内で、満たされるか。</p>`,
+      <p>ここには、すすめる相手も、ゆずる相手もいない。<b>最後の1皿</b>を取っても、だれも泣かない。</p>
+      <p>敵は、ただひとつ。<b>自分の財布</b>だ。</p>`,
       `<p>Shared plates, organizers, bosses, clients, Grandma, the Bugyō, the chairman, the surprise toast. …You've survived them all.</p>
       <p>Tonight, it's <b>just you</b>. A seat at the conveyor-belt sushi counter. Plates drift slowly past.</p>
-      <p>No one to offer food to. No one to defer to. Take <b>the last plate</b> and nobody cries. Japan is full of places where eating alone is perfectly normal.</p>
-      <p>There's only one enemy left: <b>your wallet</b>. <i>No one to please, no one to impress — just you, the sushi, and a budget to respect.</i></p>`],
+      <p>No one to offer food to. No one to defer to. Take <b>the last plate</b> and nobody cries.</p>
+      <p>One enemy left: <b>your wallet</b>. <i>No one to please — just you, the sushi, and a budget to appease.</i></p>`],
     verdicts:()=>[
       ["🎉 ミッション成功！！ 予算内で、心もお腹も満たされた。……ひとりって、最高だ","🎉 MISSION COMPLETE!! Full belly, happy heart, and under budget — dining solo is an art."],
       ["😇 予算は守れた。でも、まだ食べたりない……。帰りに、コンビニでおにぎりを買おう","😇 Budget kept, but the hunger stayed — a convenience-store onigiri will save the day."],
@@ -1595,6 +1584,56 @@ function afterTake(){
   else if (n === 0 && S.okawariAt === null) S.endAt = S.t + 1.5;
   render();
 }
+// ===== 一時停止と、チュートリアル(ステージ1) =====
+let TUTORIAL = true;
+const frozen = () => !!(S && S.running && (S.paused || S.tutHold));
+function syncFreeze(){
+  document.body.classList.toggle("paused", frozen());
+  const b = document.getElementById("btnPause");
+  if (b) { b.textContent = S && S.paused ? L("▶ つづける","▶ Resume") : L("⏸ 一時停止","⏸ Pause"); b.setAttribute("aria-pressed", S && S.paused ? "true" : "false"); }
+}
+function togglePause(){ if (!S || !S.running || S.tutHold) return; S.paused = !S.paused; syncFreeze(); render(); }
+document.getElementById("btnPause").addEventListener("click", togglePause);
+// 止まっている間は、ボタン・お皿の操作を受けつけない(ポーズ・できごと・チュートリアルのボタンだけ動く)
+["pointerdown","click"].forEach(ev=> document.addEventListener(ev, e=>{
+  if (frozen() && !e.target.closest("#btnPause, #tut, #btnLog, #logPanel")) { e.stopPropagation(); e.preventDefault(); }
+}, true));
+const TUT_STEPS = [
+  { id:"eat",  when:()=> true,
+    ja:()=>`まず、<b>大皿をクリック</b>して、1つ食べてみましょう。<b>おいしいうち</b>に食べるほど、自分の満足度が上がります。`,
+    en:()=>`First, <b>tap a shared plate</b> and eat a piece. The <b>fresher</b> the food, the more your satisfaction goes up.` },
+  { id:"goal", when:()=> S.me.count >= 1,
+    ja:()=>`満足度が上がりました。上の<b>「ミッション」</b>が目標です。<b>自分の満足度 ${GOAL_MAN}以上</b>と、<b>${RN()} ${GOAL_SCORE}点以上</b>の両方で、ミッション成功です。`,
+    en:()=>`Your satisfaction went up. The <b>"Mission"</b> bars at the top are your goal: <b>satisfaction ${GOAL_MAN}+</b> and <b>${RN()} ${GOAL_SCORE}+</b>, both, to succeed.` },
+  { id:"read", when:()=> S.t >= 10,
+    ja:()=>`まわりの人の<b>吹き出し</b>や<b>お腹の音</b>を見てみましょう。食べたそうな人がいたら、<b>「すすめる」</b>を押します。評価が上がります。先に自分が取ると、評価が下がります。`,
+    en:()=>`Watch everyone's <b>speech bubbles</b> and <b>stomach noises</b>. If someone looks hungry, press <b>"Offer food"</b> for a rating boost. Taking food first lowers your rating.` },
+  { id:"last", when:()=> S.dishes.some(d=> d.left === 1 && !cooking(d)),
+    ja:()=>`大皿が<b>残り1つ</b>になりました。だれも取らない、これが<b>遠慮のかたまり</b>です。自分で食べるか、だれかに「すすめる」かして、時間切れまでに片づけましょう。`,
+    en:()=>`One plate is down to its <b>last piece</b>. Nobody takes it — that's the <b>${T("katamari")}</b>. Eat it yourself or offer it to someone before time runs out.` },
+  { id:"end",  when:()=> S.t >= 40,
+    ja:()=>`あと20秒です。大皿を<b>食べきる</b>と、${JN()}が喜んで、全員の評価が上がります。ラストスパート！`,
+    en:()=>`20 seconds left. <b>Clear every plate</b> and ${JN()} is delighted — everyone's rating goes up. Final sprint!` },
+];
+function tutShow(st){
+  S.tutHold = true; S.tutDone.add(st.id);
+  document.getElementById("tutHead").textContent = L("🎓 チュートリアル","🎓 Tutorial") + `　${S.tutDone.size}/${TUT_STEPS.length}`;
+  document.getElementById("tutBody").innerHTML = L(st.ja(), st.en());
+  document.getElementById("btnTut").textContent = L("わかった","Got it");
+  document.getElementById("tut").style.display = "flex";
+  syncFreeze(); render();
+}
+function tutCheck(){
+  if (!TUTORIAL || !S.tutorial || S.tutHold || S.choice) return;
+  const st = TUT_STEPS.find(x=> !S.tutDone.has(x.id) && x.when());
+  if (st) tutShow(st);
+}
+document.getElementById("btnTut").addEventListener("click", ()=>{
+  document.getElementById("tut").style.display = "none";
+  if (S) S.tutHold = false; syncFreeze(); if (S && S.running) render();
+});
+// 時計から呼ばれる1コマ。止まっている間は何も進めない(loop を直接呼ぶテストには影響しない)
+function tick(){ if (!S || frozen()) return; tutCheck(); if (frozen()) return; loop(); }
 function loop(){
   if (S.pauseLeft > 0) { S.pauseLeft = Math.round((S.pauseLeft - TICK)*10)/10; render(); return; }
   S.t = Math.round((S.t + TICK)*10)/10;
@@ -1810,6 +1849,8 @@ function loop(){
 }
 function start(){
   S = newState(); S.running = true;
+  S.paused = false; S.tutHold = false; S.tutDone = new Set(); S.tutorial = TUTORIAL && isStage("family");
+  document.getElementById("tut").style.display = "none";
   buildBoard();
   document.body.classList.add("playing");
   document.body.classList.remove("showdown");
@@ -1819,7 +1860,8 @@ function start(){
   addLog(PL("begin"), "e");
   render();
   clearInterval(timerId);
-  timerId = setInterval(loop, TICK*1000);
+  syncFreeze();
+  timerId = setInterval(tick, TICK*1000);
 }
 
 // ===== 描画 =====
@@ -1926,8 +1968,8 @@ function render(){
   } else ch.style.display = "none";
   const tm = document.getElementById("timer"), leftT = Math.max(0, TOTAL - S.t);
   tm.textContent = leftT.toFixed(1);
-  const paused = S.running && S.pauseLeft > 0;
-  tm.dataset.label = paused ? L("⏸ ひと息","⏸ PAUSE") : L("残り","TIME LEFT");
+  const paused = S.running && (S.pauseLeft > 0 || S.paused);
+  tm.dataset.label = S.paused ? L("⏸ 一時停止中","⏸ PAUSED") : paused ? L("⏸ ひと息","⏸ PAUSE") : L("残り","TIME LEFT");
   tm.classList.toggle("paused", paused);
   tm.classList.toggle("hurry", S.running && leftT <= 10 && !paused);
 }
@@ -1969,7 +2011,7 @@ document.getElementById("btnLog").addEventListener("click", ()=> document.body.c
 // 終わり：すぐ結果に移らず、審査する人が大皿を見て反応する。残っていれば怒って泣き、空なら喜んで全員に加点
 function finish(){
   if (isStage("solo")) { soloFinish(); return; }
-  clearInterval(timerId); S.running = false;
+  clearInterval(timerId); S.running = false; S.paused = false; document.body.classList.remove("paused");
   document.body.classList.remove("showdown");
   let leftoverMsg = "";
   const scoreBefore = S.me.score;
@@ -2138,13 +2180,15 @@ function chooseLang(lang){
 }
 // ステージを選ぶ画面。プロローグ(共通)のあとに出る。選んだら、そのステージの状況説明へ
 function showStageSelect(again){
-  const btns = STAGE_LIST.map((sd, n) => { const no = `<span class="stno">${L("ステージ"+(n+1), "Stage "+(n+1))}</span>`; return (sd.id === "solo" && !soloOpen())
+  const btns = STAGE_LIST.map((sd, n) => { const dn = STAGE_DIFF[sd.id] || 0, tut = sd.id === "family";
+    const no = `<span class="stno">${L("ステージ"+(n+1), "Stage "+(n+1))}${tut ? `<b>${L("チュートリアル","Tutorial")}</b>` : ""}</span>`;
+    const dif = dn ? `<span class="stdf" aria-label="${L("むずかしさ","Difficulty")} ${dn}/5">${"★".repeat(dn)}${"☆".repeat(5-dn)}</span>` : ""; return (sd.id === "solo" && !soloOpen())
     ? `<button class="sub stage-btn" disabled>${no}🔒 ？？？<span class="soon">${L("結婚式の二次会をクリアすると…","Clear the wedding after-party…")}</span></button>`
     : STAGES[sd.id]
-    ? `<button class="big stage-btn" data-stage="${sd.id}">${no}${sd.icon} ${line(sd.name)}</button>`
+    ? `<button class="big stage-btn" data-stage="${sd.id}">${no}${sd.icon} ${line(sd.name)}${dif}</button>`
     : `<button class="sub stage-btn" disabled>${no}${sd.icon} ${line(sd.name)}<span class="soon">${L("準備中","Coming soon")}</span></button>`; }).join("");
   showBox(`<h2 style="text-align:center">${L("ステージを選ぶ","Choose a stage")}</h2>
-    <p style="text-align:center">${L("今夜は、どの戦場へ？","Which battlefield tonight?")}</p>
+    <p style="text-align:center">${L("今夜は、どの戦場へ？","Which battlefield tonight?")}<br><small>${L("★が多いほど、むずかしい","More ★ = harder")}</small></p>
     <div class="stage-pick">${btns}</div>
     <div class="rp-nav"><button class="sub" id="btnStBack">${L("もどる","Back")}</button><span></span></div>`);
   document.querySelectorAll(".stage-btn[data-stage]").forEach(b=> b.addEventListener("click", ()=>{
@@ -2160,15 +2204,13 @@ function showPrologue(page = 1){
   const p2 = ST().prologue2();
   const en = page === 1 ? `
       <p>That awkward last piece on a shared plate? Apparently it's a worldwide thing.</p>
-      <p>Spain calls it <i>la vergüenza</i> — "the piece of shame." Germany calls it the <i>Anstandsstück</i> — "the decency piece."</p>
-      <p>What differs is what happens next. In English-speaking countries, someone simply asks: "Anyone want this?" In Spain, people joke about it and laugh it off.</p>
-      <p><b>But in Japan, nobody says a word. Nobody moves.</b> Everyone reads everyone's eyes, everyone silently defers — and the food just quietly goes cold. <i>No winners, no glory, no victory dance — just a soggy piece of tempura that never stood a chance.</i></p>
+      <p>Spain calls it <i>la vergüenza</i>, "the piece of shame." English speakers just ask, "Anyone want this?"</p>
+      <p><b>But in Japan, nobody says a word. Nobody moves.</b> The food quietly goes cold. <i>No winners, no glory — just a soggy piece of tempura and its story.</i></p>
       <p><b>Truly a land of mysteries. Cool Japan.</b></p>` : p2[1];
   const ja = page === 1 ? `
       <p>大皿の料理に「最後の1つ」が残ると気まずい雰囲気が流れるのは、じつは世界じゅう同じらしい。</p>
-      <p>スペインでは「恥の1切れ」、ドイツでは「礼儀の1切れ」と、名前までついている。</p>
-      <p>ちがうのは、そのあとだ。英語圏では「だれか食べる？」と声に出して聞く。スペインでは、冗談にして笑い飛ばす。</p>
-      <p><b>でも日本では、だれも何も言わない。だれも手を出さない。</b>目で探り合い、黙ってゆずり合い、料理だけが静かに冷めていく。勝者はいない。残るのは、しなしなになった天ぷらだけだ。</p>
+      <p>スペインでは「恥の1切れ」と呼ばれ、英語圏では「だれか食べる？」と声に出して聞く。</p>
+      <p><b>でも日本では、だれも何も言わず、だれも動かない。</b>黙ってゆずり合い、料理だけが静かに冷めていく。残るのは、しなしなの天ぷらだけだ。</p>
       <p><b>さすが不思議の国、クールジャパン。</b></p>` : p2[0];
   const dots = "";
   const next = page === 1 ? `<button class="big" id="btnPro2">${L("ステージを選ぶ","Choose a stage")}</button>` : `<button class="big" id="btnNext">${L("ルールを見る","See the rules")}</button>`;
@@ -2190,33 +2232,31 @@ function rulePages(){ if (isStage("solo")) return soloRulePages(); return [
       <p><i>Eat right, read the room, morning, noon and night — no wonder Japan's tired: it's a two-front fight.</i></p>`) },
   { icon:"🍣", title:L("① おいしいうちに食べよう","① Eat it while it's good"),
     body:L(`<p>大皿をクリックすると、1つ取って食べられます。</p>
-      <p><b>おいしいうち</b>に食べるほど、自分の満足度が上がります。料理は時間がたつと、冷めたり乾いたりして、おいしさが下がります。乾いた寿司は、ほぼ砂漠です。</p>
-      <div class="rule">でも、食べすぎて<b>満腹度が${FULL_LIMIT}%</b>を超えると、気持ち悪くて満足度が下がります。ベルトの穴にも限界があります。<br>満足度は、食べること以外でも動きます。すすめて「ありがとう」と言われる <b>+${MAN_FX.thanks}</b>、みんなを笑わせる <b>+${MAN_FX.laugh}</b>、大きく怒られる <b>${MAN_FX.scolded}</b>。大皿に<b>最後の1つが残っている間</b>は、気まずくて<b>じわじわ下がり</b>ます（自分で片付けると <b>+${MAN_FX.lastClear}</b>）。<br>料理が足りないときは「<b>おかわりを頼む</b>」（1回だけ。2回頼むと、${PL("server")}の目が冷たくなります）。</div>`,
+      <p><b>おいしいうち</b>に食べるほど、満足度が上がります。乾いた寿司は、ほぼ砂漠です。</p>
+      <div class="rule">でも、<b>満腹度が${FULL_LIMIT}%</b>を超えると、気持ち悪くて満足度が下がります。<br>満足度は、食べること以外でも動きます。すすめて「ありがとう」<b>+${MAN_FX.thanks}</b>、みんなを笑わせる<b>+${MAN_FX.laugh}</b>、大きく怒られる<b>${MAN_FX.scolded}</b>。大皿に<b>最後の1つが残っている間</b>は、気まずくて<b>じわじわ下がり</b>ます（自分で片付けると<b>+${MAN_FX.lastClear}</b>）。<br>足りないときは「<b>おかわりを頼む</b>」（1回だけ。2回頼むと、${PL("server")}の目が冷たくなります）。</div>`,
       `<p>Tap a shared plate to take one piece and eat it.</p>
-      <p>The <b>fresher</b> the food when you eat it, the more your satisfaction goes up. Food loses its flavor over time — it gets cold or dries out. <i>Let your sushi wait, it's a desert on a plate — dry as dust, so eat it fast, don't hesitate.</i></p>
-      <div class="rule">But if your <b>fullness goes over ${FULL_LIMIT}%</b>, you feel sick and your satisfaction drops. <i>Belt's gettin' tight, button takes flight.</i><br>Satisfaction moves in other ways too: get thanked for offering <b>+${MAN_FX.thanks}</b>, make everyone laugh <b>+${MAN_FX.laugh}</b>, get scolded hard <b>${MAN_FX.scolded}</b>. While <b>a last piece sits on a plate</b>, the awkwardness makes it <b>slowly drop</b> (clear it yourself: <b>+${MAN_FX.lastClear}</b>).<br>Running low? <b>Ask for more food</b> (once. Ask twice and ${PL("server")}'s eyes turn ice cold).</div>`) },
+      <p>The <b>fresher</b> the food, the more satisfaction you get. <i>Let your sushi wait, it's a desert on a plate — dry as dust, so eat it fast, don't hesitate.</i></p>
+      <div class="rule">But if your <b>fullness goes over ${FULL_LIMIT}%</b>, you feel sick and satisfaction drops. <i>Belt's gettin' tight, button takes flight.</i><br>Satisfaction moves in other ways too: thanked for offering <b>+${MAN_FX.thanks}</b>, making everyone laugh <b>+${MAN_FX.laugh}</b>, scolded hard <b>${MAN_FX.scolded}</b>. While <b>a last piece sits on a plate</b>, the awkwardness makes it <b>slowly drop</b> (clear it yourself: <b>+${MAN_FX.lastClear}</b>).<br>Running low? <b>Ask for more</b> (once. Ask twice and ${PL("server")}'s eyes turn ice cold).</div>`) },
   { icon:"🧐", title:"② " + line(ST().judge.watch()),
     body:L(`<p>${RN()}は、あなたが<b>${ST().reverse ? "よく食べているか" : "空気を読めているか"}</b>で決まります。${ST().judge.joke[0]}</p>
-      <div class="rule">空気を読むとは、次の2つです。<br><b>👀 食べたそうな人に気づく</b><br><b>🎉 場を盛り上げる</b></div>
-      <p>次のページから、ひとつずつ説明します。</p>`,
+      <div class="rule">空気を読むとは、次の2つです。<br><b>👀 食べたそうな人に気づく</b><br><b>🎉 場を盛り上げる</b></div>`,
       `<p>The ${RN()} depends on ${ST().reverse ? "<b>how heartily you eat</b>" : "whether you can <b>read the air</b>"}. ${ST().judge.joke[1]}</p>
-      <div class="rule">Reading the air means two things:<br><b>👀 Notice who still wants to eat</b><br><b>🎉 Liven up the party</b></div>
-      <p>Let's look at each one.</p>`) },
+      <div class="rule">Reading the air means two things:<br><b>👀 Notice who still wants to eat</b><br><b>🎉 Liven up the party</b></div>`) },
   { icon:"👀", title:L("空気を読む その1：食べたそうな人に気づく","Reading the air ①: notice who still wants to eat"),
-    body:L(`<p>まわりの3人のお腹のすき具合は、<b>毎回ランダム</b>で、目には見えません。目線・しぐさ・お腹の音が手がかりです。「わたしはいいよ〜（ぐぅ〜）」は、ほぼ確実に<b>建前</b>です。お腹は正直です。この国で、お腹だけが唯一の正直者です。</p>
+    body:L(`<p>まわりの3人のお腹のすき具合は<b>毎回ランダム</b>で、目には見えません。目線・しぐさ・お腹の音が手がかりです。「わたしはいいよ〜（ぐぅ〜）」は、ほぼ<b>建前</b>です。この国で、お腹だけが唯一の正直者です。</p>
       <div class="rule">食べたそうな人に「<b>すすめる</b>」と、評価が<b>上がります</b>。<br>食べたそうな人がいるのに先に取ると、評価が<b>下がります</b>。</div>`,
-      `<p>How hungry each person at the table is changes <b>randomly every time</b>, and you can't see it directly. Watch their eyes, gestures and stomach noises. "Oh, I'm fine~ (GRRROWL)" is almost certainly <b>${T("tatemaeOnly")}</b>. <i>Mouth says "no," but the belly says "go" — the stomach's the only one honest here, yo.</i></p>
+      `<p>How hungry each person is changes <b>randomly every time</b>, and you can't see it. Watch eyes, gestures and stomach noises. "Oh, I'm fine~ (GRRROWL)" is almost certainly <b>${T("tatemaeOnly")}</b>. <i>Mouth says "no," but the belly says "go" — the stomach's the only one honest here, yo.</i></p>
       <div class="rule"><b>Offer food</b> to someone who wants it, and your rating goes <b>up</b>.<br>Take food while someone still wants it, and your rating goes <b>down</b>.</div>`) },
   { icon:"🎉", title:L("空気を読む その2：場を盛り上げる","Reading the air ②: liven up the party"),
     body:L(`<div class="rule"><b>場を盛り上げる</b>：評価が大きく上がります。でも、話に夢中で10秒間は食べられません（3回まで。4回目からは、ただのうるさい人です）。<br><b>飲み物をすすめる</b>（お酌）：グラスが空いた人がいたら、そっとすすめます。そのときだけボタンが出ます。</div>
-      <p>みんなを笑わせている間、あなたの料理は静かに冷めていきます。盛り上げ役の晩ごはんは、だいたい冷めた枝豆です。</p>`,
+      <p>盛り上げ役の晩ごはんは、だいたい冷めた枝豆です。</p>`,
       `<div class="rule"><b>Liven up the party</b>: a big rating boost — but you're so busy talking you can't eat for 10s (3 times. After that, you're just loud).<br><b>Offer a drink</b> — ${T("oshaku")}: when someone's glass is empty (the button appears only then).</div>
       <p><i>You drop the jokes, the whole table cheers — your food goes cold, and the edamame's in tears.</i></p>`) },
   { icon:"🍙", title:L("最後の1つ（遠慮のかたまり）",`The last piece — ${T("katamari")}`),
-    body:L(`<p>大皿の料理が残り1つになると、なぜか場が凍りつきます。みんな食べたいのに、だれも動きません。この現象は、科学ではまだ説明できていません。</p>
-      <div class="rule">時間切れで大皿に料理が残ると、${JN()}が怒って泣きます。<b>全員</b>の評価が下がります。とくに最後の1つを残すと、大きく下がります。<br>ぜんぶ食べきると、${JN()}が喜んで、<b>全員</b>の評価が +${PT.cleanPlate} です。<br>最後の1つが少し残ると、「<b>✊ じゃんけん</b>」か「<b>🙇 どうぞどうぞ</b>」で片付けるチャンスが来ます。たまに、海外の友だちのやり方がまじります。</div>`,
-      `<p>When a plate is down to its last piece, an awkward silence falls over the table. <i>Everybody wants it, but nobody dares — just one lonely piece and a table full of stares.</i></p>
-      <div class="rule">If food is left when time runs out, ${JN()==="Bride's dad" ? "the bride's dad" : JN()} cries in fury and <b>everyone's</b> rating drops. Leaving a single last piece costs the most.<br>Clean every plate, and <b>everyone</b> gets +${PT.cleanPlate}.<br>When a last piece lingers, you get a chance to settle it: <b>✊ janken</b> (rock-paper-scissors) or <b>🙇 "dōzo dōzo"</b> (offer it around). Now and then, a friend from abroad tries their own way.</div>`) },
+    body:L(`<p>大皿が残り1つになると、なぜか場が凍りつきます。みんな食べたいのに、だれも動きません。</p>
+      <div class="rule">時間切れで大皿が残ると、${JN()}が怒って泣きます。<b>全員</b>の評価が下がり、最後の1つを残すと、とくに大きく下がります。<br>ぜんぶ食べきると、${JN()}が喜んで、<b>全員</b>の評価が +${PT.cleanPlate} です。<br>最後の1つが少し残ると、「<b>✊ じゃんけん</b>」か「<b>🙇 どうぞどうぞ</b>」で片付けるチャンスが来ます。たまに、海外の友だちのやり方がまじります。</div>`,
+      `<p>When a plate is down to its last piece, an awkward silence falls. <i>Everybody wants it, but nobody dares — one lonely piece and a table full of stares.</i></p>
+      <div class="rule">If food is left when time runs out, ${JN()==="Bride's dad" ? "the bride's dad" : JN()} cries in fury and <b>everyone's</b> rating drops (a single last piece costs the most).<br>Clean every plate, and <b>everyone</b> gets +${PT.cleanPlate}.<br>When a last piece lingers, you can settle it with <b>✊ janken</b> (rock-paper-scissors) or <b>🙇 "dōzo dōzo"</b> (offer it around). Now and then, a friend from abroad tries their own way.</div>`) },
 ].concat(ST().extraRule ? [ST().extraRule()] : []); }
 let rulePage = 0;
 function showRules(){ rulePage = 0; showRulePage(); }
@@ -2322,7 +2362,7 @@ function soloRender(){
   bo.disabled = !S.running || S.orders <= 0;
 }
 function soloFinish(){
-  clearInterval(timerId); S.running = false;
+  clearInterval(timerId); S.running = false; S.paused = false; document.body.classList.remove("paused");
   const ok = S.spent <= SOLO_BUDGET;
   S.kanji = { text: ok ? L("（ごちそうさまでした。……いい夜だった）","(Thanks for the meal. …What a good night.)") : L("（ごちそうさまでした。……レシートが、こわい）","(Thanks for the meal. …I'm scared of the receipt.)"), pt:0, until:S.t + 99, face: ok ? "😌" : "😳" };
   addLog(L(`ごちそうさま。お会計 ${S.spent}円（${S.eaten.length}皿）`, `Meal's over. The bill: ¥${S.spent} (${S.eaten.length} plates)`), ok ? "p" : "m");
