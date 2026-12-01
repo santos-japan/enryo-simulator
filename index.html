@@ -873,7 +873,7 @@ const STAGE_LIST = [
   { id:"solo",    icon:"🍣", name:["一人で晩餐","Dining solo"] },
 ];
 // むずかしさ(★1〜5)。ルールの多さと、手がかりの読みにくさから決めた目安
-const STAGE_DIFF = { family:1, friends:2, shinseki:2, hanami:2, goukon:3, office:3, nabe:3, solo:3, settai:4, kekkon:4 };
+const STAGE_DIFF = { family:1, friends:2, shinseki:2, hanami:2, goukon:3, office:3, solo:3, nabe:4, settai:4, kekkon:5 };
 const STAGES = {
   friends: {
     judge:{ short:["幹事","Sato"], full:()=>[ "幹事 サトウさん", `Sato-san — ${T("kanji")}` ], rating:()=>["幹事の評価", "Organizer's rating"], ruleRating:()=>["幹事の評価", `The ${T("kanji")}'s rating`],
@@ -2182,7 +2182,8 @@ function chooseLang(lang){
 function showStageSelect(again){
   const btns = STAGE_LIST.map((sd, n) => { const dn = STAGE_DIFF[sd.id] || 0, tut = sd.id === "family";
     const no = `<span class="stno">${L("ステージ"+(n+1), "Stage "+(n+1))}${tut ? `<b>${L("チュートリアル","Tutorial")}</b>` : ""}</span>`;
-    const dif = dn ? `<span class="stdf" aria-label="${L("むずかしさ","Difficulty")} ${dn}/5">${"★".repeat(dn)}${"☆".repeat(5-dn)}</span>` : ""; return (sd.id === "solo" && !soloOpen())
+    const dif = sd.id === "solo" ? `<span class="stdf" aria-label="${L("むずかしさ：ほかと別の遊び方","Difficulty: plays differently")}">？？？？？</span>`   // ゲームの仕組みが違うので、★で比べない
+      : dn ? `<span class="stdf" aria-label="${L("むずかしさ","Difficulty")} ${dn}/5">${"★".repeat(dn)}${"☆".repeat(5-dn)}</span>` : ""; return (sd.id === "solo" && !soloOpen())
     ? `<button class="sub stage-btn" disabled>${no}🔒 ？？？<span class="soon">${L("結婚式の二次会をクリアすると…","Clear the wedding after-party…")}</span></button>`
     : STAGES[sd.id]
     ? `<button class="big stage-btn" data-stage="${sd.id}">${no}${sd.icon} ${line(sd.name)}${dif}</button>`
