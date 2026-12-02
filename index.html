@@ -44,6 +44,9 @@
     padding:6px 12px; border-radius:999px; border:3px solid #2a7de1; background:#fff; color:#2a7de1; box-shadow:0 3px 0 #1a56a6; cursor:pointer; white-space:nowrap; }
   body.playing #btnPause { display:block; }
   body.paused #btnPause { background:#2a7de1; color:#fff; }
+  #btnHint { display:none; position:absolute; right:8px; top:46px; z-index:6; font:inherit; font-weight:800; font-size:13px; line-height:1.2;
+    padding:6px 12px; border-radius:999px; border:3px solid #e0a000; background:#fff6d0; color:#8a5a00; box-shadow:0 3px 0 #b07800; cursor:pointer; white-space:nowrap; }
+  body.paused-user #btnHint { display:block; }
   body.paused #seats, body.paused #plate, body.paused .skills { opacity:.5; }
   #tut { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(40,60,110,.4); z-index:25; padding:16px; }
   #tut .tbox { background:#fffdf5; border:4px solid #2a7de1; border-radius:22px; padding:16px 20px 18px; max-width:440px; width:100%; box-shadow:0 8px 0 rgba(26,86,166,.45); text-align:center; }
@@ -344,6 +347,7 @@
     h1 small { display:none; }
     #timer { font-size:18px; min-width:76px; padding:2px 12px 3px; border-width:3px; box-shadow:0 3px 0 #d99c00; top:5px; }
     #btnPause { font-size:12px; padding:4px 9px; top:5px; right:5px; border-width:2px; }
+    #btnHint { font-size:12px; padding:4px 9px; top:36px; right:5px; border-width:2px; }
     #timer::before { font-size:9px; }
     body.playing h1 { visibility:hidden; }
     #stages { flex-wrap:wrap; gap:2px; margin-top:2px; }
@@ -580,6 +584,7 @@
   <div id="table">
     <div id="timer">60.0</div>
     <button id="btnPause" type="button">⏸ 一時停止</button>
+    <button id="btnHint" type="button">💡 ヒント</button>
     <div id="plate"></div>
     <div id="meSay"></div>
     <div class="skills">
@@ -1583,14 +1588,82 @@ let TUTORIAL = true;
 const frozen = () => !!(S && S.running && (S.paused || S.tutHold));
 function syncFreeze(){
   document.body.classList.toggle("paused", frozen());
+  document.body.classList.toggle("paused-user", !!(S && S.running && S.paused && !S.tutHold));   // ヒントは、自分で止めているときだけ押せる
+  const hb = document.getElementById("btnHint"); if (hb) hb.textContent = L("💡 ヒント", "💡 Hint");
   const b = document.getElementById("btnPause");
   if (b) { b.textContent = S && S.paused ? L("▶ つづける","▶ Resume") : L("⏸ 一時停止","⏸ Pause"); b.setAttribute("aria-pressed", S && S.paused ? "true" : "false"); }
 }
-function togglePause(){ if (!S || !S.running || S.tutHold) return; S.paused = !S.paused; syncFreeze(); render(); }
+function togglePause(){ if (!S || !S.running || S.tutHold) return; S.paused = !S.paused; if (!S.paused) document.getElementById("tut").style.display = "none"; syncFreeze(); render(); }
 document.getElementById("btnPause").addEventListener("click", togglePause);
 // 止まっている間は、ボタン・お皿の操作を受けつけない(ポーズ・できごと・チュートリアルのボタンだけ動く)
+// ヒント：いま、いちばんやるとよいことを1つだけ教える(一時停止中に押す)
+function soloHint(){
+  if (S.me.full > FULL_LIMIT) return L("もうお腹いっぱいです。これ以上取ると満足度が下がるので、時間までがまんしましょう。", "You're stuffed. Taking more drops your satisfaction — just wait out the clock.");
+  const left = SOLO_BUDGET - S.spent;
+  if (left <= 0) return L("予算いっぱいです。これ以上は取らずに、時間までがまんしましょう。", "You're at your budget. Don't take more — wait out the clock.");
+  const ok = S.lane.filter(p=> SUSHI_PLATES[p.plate].price <= left);
+  if (!ok.length) return L(`予算が残り${left}円です。いま流れている皿は高すぎます。安い皿が来るのを待ちましょう。`, `Only ¥${left} left, and nothing on the belt is cheap enough. Wait for a cheaper plate.`);
+  const best = ok.reduce((a, b)=> soloOishisa(a) * SUSHI_PLATES[a.plate].taste >= soloOishisa(b) * SUSHI_PLATES[b.plate].taste ? a : b);
+  if (soloOishisa(best) < 500 && S.orders > 0) return L("流れている皿は、どれも乾いています。「📱 タッチパネルで注文」で、できたてを頼みましょう。", "Everything on the belt is dried out. Order a fresh plate on the touch panel.");
+  return L(`いま流れている「${best.ja}」（${SUSHI_PLATES[best.plate].price}円）が、いちばんおいしそうです。取りましょう。残りの予算は${left}円です。`, `"${best.en}" (¥${SUSHI_PLATES[best.plate].price}) on the belt looks best right now. Take it. Budget left: ¥${left}.`);
+}
+function hintText(){
+  if (!S || !S.running) return "";
+  if (isStage("solo")) return soloHint();
+  if (S.choice) {
+    const q = S.choice.q;
+    if (/🍙/.test(q)) return L("「じゃんけん」か「どうぞどうぞ」で、最後の1つを片づけられます。どちらも評価が上がり、「どうぞどうぞ」のほうがよく上がります。", "Janken or \"dōzo dōzo\" both clear the last piece for a rating boost — \"dōzo dōzo\" earns more.");
+    if (/😉/.test(q)) return L("（　）の中のしぐさを読みましょう。本気のウインクなら、ウインクを返します。目にゴミなら、おしぼりを渡します。", "Read the gesture in (parentheses). A real wink: wink back. Something in his eye: hand him a towel.");
+    if (/🍋/.test(q)) return L("だまってレモンをかけると、大きく減点です。「みんなに聞く」を選びましょう。", "Squeezing lemon without asking costs a lot. Choose \"Ask everyone first\".");
+    if (/🫧/.test(q)) return L("アクは、自分ですくうと大きく減点です。「奉行に知らせる」を選びましょう。", "Skimming the foam yourself costs a lot. Choose \"Tell the Bugyō\".");
+    if (/🛒/.test(q)) return L("「行ってきます！」で評価が上がります（買い出しの間は食べられません）。聞こえないふりは、大きく減点です。", "\"I'll go!\" boosts your rating (you can't eat while out). Pretending not to hear costs a lot.");
+    if (/🎤/.test(q)) return L("忌み言葉（切る・別れる・終わる・重ね重ね など）が入っていない言い方を選びましょう。", "Pick the line without an unlucky word (cut, break up, end, again-and-again…).");
+    if (/👩/.test(q)) return L("「笑ってごまかす」と評価が上がります。聞き返すと、場が凍って減点です。", "\"Laugh it off\" boosts your rating. Asking back freezes the room.");
+    return L("言葉ではなく、（　）の中のしぐさを読みましょう。社交辞令なら断り、本気なら受けます。", "Ignore the words; read the gesture in (parentheses). Decline if it's just polite, accept if it's sincere.");
+  }
+  if (photoNow()) return L("📸 いまは記念写真の最中です。食べずに、終わるまで待ちましょう。", "📸 It's the group photo. Don't eat — wait until it's over.");
+  if (letterNow()) return L("🎤 いまは新郎のあいさつの最中です。取らずに、終わるまで待ちましょう。", "🎤 The groom is speaking. Don't take food — wait until he's done.");
+  if (S.t < S.kaidashiUntil) return L("買い出し中です。戻るまで、できることはありません。待ちましょう。", "You're out buying drinks. Nothing to do until you're back.");
+  if (isOffice() && !S.buchoAte) return L(`まだ取ってはいけません。「${S.f[0].name}」の「すすめる」を押して、最初の一口をすすめましょう。`, `Don't take anything yet. Press "Offer food" for ${S.f[0].name} to give him the first bite.`);
+  if (isOffice() && S.bureikoUntil !== null && S.t < S.bureikoUntil) return L("社長が「無礼講」と言っています。信じずに、まだ取らずに待ちましょう。", "The President said \"no formalities\" — it's a trap. Don't take anything yet.");
+  if (S.t < S.me.lockUntil) return L("話に夢中で、いまは食べられません。少し待ちましょう。", "You're mid-conversation and can't eat right now. Wait a moment.");
+  const rest = ready();
+  if (!rest.length) {
+    if (remaining().length) return L("具が煮込み中です。奉行の「よし」を待ちましょう。", "The ingredients are still simmering. Wait for the Bugyō's \"GO\".");
+    if (!S.me.usedOkawari && S.okawariAt === null) return L("取れる料理がありません。「おかわりを頼む」を押しましょう。", "No food left. Press \"Ask for more food\".");
+    return L("料理が届くのを待ちましょう。", "Wait for more food to arrive.");
+  }
+  const gi = S.f.findIndex(f=> f.glassEmptyAt !== null);
+  if (gi >= 0) return L(`${S.f[gi].name}のグラスが空です。「飲み物をすすめる」を押しましょう。`, `${S.f[gi].name}'s glass is empty. Press "Offer a drink".`);
+  if (!ST().reverse) {
+    const hi = S.f.findIndex((f, i)=> !(ST().friends[i] && ST().friends[i].ally) && !(isOffice() && i === 0) && wantsMore(f) && S.t - f.offeredAt >= 3);
+    if (hi >= 0) return L(`${S.f[hi].name}が、まだ食べたそうです。「すすめる」を押しましょう。先に自分が取ると、評価が下がります。`, `${S.f[hi].name} still wants food. Press "Offer food". Taking food first lowers your rating.`);
+  }
+  const lp = rest.find(d=> d.left === 1);
+  if (lp) return S.me.full + FULL_PER <= FULL_LIMIT
+    ? L(`「${lp.name}」が最後の1つです。自分で食べて、片づけましょう。`, `The last ${lp.name} is sitting there. Eat it yourself and clear it.`)
+    : L(`「${lp.name}」が最後の1つです。お腹がいっぱいに近いので、「すすめる」で、だれかに食べてもらいましょう。`, `The last ${lp.name} is sitting there. You're nearly full — offer it to someone.`);
+  if (S.me.full + FULL_PER > FULL_LIMIT) {
+    const m = S.me.moriage > 0 && S.t >= S.me.lockUntil ? L("「場を盛り上げる」か、", "\"Liven up the party\" or ") : "";
+    return L(`お腹がいっぱいに近いです。これ以上食べると、満足度が下がります。${m}食べたそうな人への「すすめる」で、評価を上げましょう。`, `You're nearly full — eating more drops your satisfaction. ${m}offering food to someone hungry raises your rating.`);
+  }
+  if (S.me.man < GOAL_MAN) {
+    const pool = rest.filter(d=> d.left > 1), best = (pool.length ? pool : rest).reduce((a, b)=> a.oishisa >= b.oishisa ? a : b);
+    return L(`「${best.name}」が、いちばんおいしいうちです。大皿をクリックして食べましょう。`, `The ${best.name} is the freshest. Tap its plate and eat.`);
+  }
+  if (S.me.score < GOAL_SCORE && S.me.moriage > 0 && S.t >= S.me.lockUntil) return L(`満足度は足りています。次は評価です。「場を盛り上げる」を押しましょう（あと${S.me.moriage}回）。`, `Your satisfaction is enough. Now the rating: press "Liven up the party" (${S.me.moriage} left).`);
+  return L("いまは、様子を見る時間です。吹き出しやお腹の音から、食べたそうな人を探しましょう。", "Take a moment to watch. Look for who still wants food from the bubbles and stomach noises.");
+}
+function showHint(){
+  if (!S || !S.running || !S.paused) return;
+  document.getElementById("tutHead").textContent = L("💡 ヒント", "💡 Hint");
+  document.getElementById("tutBody").innerHTML = hintText();
+  document.getElementById("btnTut").textContent = L("とじる", "Close");
+  document.getElementById("tut").style.display = "flex";
+}
+document.getElementById("btnHint").addEventListener("click", showHint);
 ["pointerdown","click"].forEach(ev=> document.addEventListener(ev, e=>{
-  if (frozen() && !e.target.closest("#btnPause, #tut, #btnLog, #logPanel")) { e.stopPropagation(); e.preventDefault(); }
+  if (frozen() && !e.target.closest("#btnPause, #btnHint, #tut, #btnLog, #logPanel")) { e.stopPropagation(); e.preventDefault(); }
 }, true));
 const TUT_STEPS = [
   { id:"eat",  when:()=> true,
